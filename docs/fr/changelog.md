@@ -1,3 +1,7 @@
+---
+next: false
+---
+
 # Changelog
 
 Les versions récentes du package et de l'extension VS Code. Les historiques complets sont sur GitHub : [CHANGELOG du package](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md) · [CHANGELOG de l'extension](https://github.com/Nameless0l/laravel-api-generator-vscode/blob/master/CHANGELOG.md).
