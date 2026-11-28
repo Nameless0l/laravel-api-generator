@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Laravel API Generator",
+    "locale": "en",
+    "animation": "trace",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Nameless0l/laravel-api-generator.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "631068c00b857217f4eb9ee84bd92f87d49a7b10"
+    },
+    "views": [
+      {
+        "id": "input-modes",
+        "label": "Input modes",
+        "focus": [
+          "clients",
+          "servers",
+          "artisan",
+          "command",
+          "parsers",
+          "introspector",
+          "entities"
+        ],
+        "note": "The CLI, the editor extension and coding agents all converge on the same entity definitions."
+      },
+      {
+        "id": "generation-core",
+        "label": "Generation core",
+        "focus": [
+          "entities",
+          "planner",
+          "service",
+          "generators",
+          "output"
+        ],
+        "note": "The planner stages every file first, so a dry run or an editor preview writes nothing."
+      },
+      {
+        "id": "optional-outputs",
+        "label": "Optional outputs",
+        "focus": [
+          "planner",
+          "extras"
+        ],
+        "note": "Opt-in artifacts produced beside the CRUD layer."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "clients",
+      "type": "external",
+      "label": "Editors and agents",
+      "sublabel": "VS Code, MCP clients",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "servers",
+      "type": "backend",
+      "label": "Protocol servers",
+      "sublabel": "JSON-RPC and MCP",
+      "tag": "api-generator:mcp",
+      "pos": [
+        315,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Console/Commands/ServeCommand.php",
+          "label": "ServeCommand"
+        },
+        {
+          "path": "src/Support/ProtocolHandler.php",
+          "label": "ProtocolHandler"
+        },
+        {
+          "path": "src/Mcp/ApiGeneratorServer.php",
+          "label": "ApiGeneratorServer"
+        }
+      ]
+    },
+    {
+      "id": "artisan",
+      "type": "external",
+      "label": "Artisan CLI",
+      "sublabel": "make:fullapi",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "command",
+      "type": "backend",
+      "label": "MakeApiCommand",
+      "sublabel": "input routing",
+      "pos": [
+        315,
+        200
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Console/Commands/MakeApiCommand.php",
+          "label": "MakeApiCommand"
+        }
+      ]
+    },
+    {
+      "id": "parsers",
+      "type": "backend",
+      "label": "Source parsers",
+      "sublabel": "schema, Mermaid, OpenAPI",
+      "pos": [
+        590,
+        200
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Support/SchemaParser.php",
+          "label": "SchemaParser"
+        },
+        {
+          "path": "src/Support/MermaidParser.php",
+          "label": "MermaidParser"
+        },
+        {
+          "path": "src/Support/OpenApiConverter.php",
+          "label": "OpenApiConverter"
+        }
+      ]
+    },
+    {
+      "id": "entities",
+      "type": "backend",
+      "label": "Entity definitions",
+      "sublabel": "entity, field, relation",
+      "tag": "dependency sorted",
+      "pos": [
+        865,
+        200
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/ValueObjects/EntityDefinition.php",
+          "label": "EntityDefinition"
+        },
+        {
+          "path": "src/ValueObjects/FieldDefinition.php",
+          "label": "FieldDefinition"
+        },
+        {
+          "path": "src/ValueObjects/RelationshipDefinition.php",
+          "label": "RelationshipDefinition"
+        }
+      ]
+    },
+    {
+      "id": "planner",
+      "type": "backend",
+      "label": "GenerationPlanner",
+      "sublabel": "stages every write",
+      "tag": "--dry-run",
+      "pos": [
+        1140,
+        200
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Services/GenerationPlanner.php",
+          "label": "GenerationPlanner"
+        },
+        {
+          "path": "src/Support/Manifest.php",
+          "label": "Manifest"
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "type": "backend",
+      "label": "ApiGenerationService",
+      "sublabel": "orchestrator",
+      "pos": [
+        1140,
+        360
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Services/ApiGenerationService.php",
+          "label": "ApiGenerationService"
+        }
+      ]
+    },
+    {
+      "id": "introspector",
+      "type": "database",
+      "label": "DatabaseIntrospector",
+      "sublabel": "reads live schema",
+      "tag": "--from-database",
+      "pos": [
+        590,
+        360
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Support/DatabaseIntrospector.php",
+          "label": "DatabaseIntrospector"
+        }
+      ]
+    },
+    {
+      "id": "extras",
+      "type": "security",
+      "label": "Opt-in outputs",
+      "sublabel": "Sanctum, Postman, MCP",
+      "pos": [
+        1140,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/Services/AuthGenerator.php",
+          "label": "AuthGenerator"
+        },
+        {
+          "path": "src/Services/PostmanExporter.php",
+          "label": "PostmanExporter"
+        },
+        {
+          "path": "src/Support/McpRegistrar.php",
+          "label": "McpRegistrar"
+        }
+      ]
+    },
+    {
+      "id": "generators",
+      "type": "backend",
+      "label": "Generator pipeline",
+      "sublabel": "14 classes, 32 stubs",
+      "pos": [
+        1140,
+        520
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/EntitiesGenerator/AbstractGenerator.php",
+          "label": "AbstractGenerator"
+        },
+        {
+          "path": "src/Support/StubLoader.php",
+          "label": "StubLoader"
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "backend",
+      "label": "Generated API",
+      "sublabel": "models, controllers, tests",
+      "pos": [
+        865,
+        520
+      ],
+      "size": [
+        170,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "clients-to-servers",
+      "from": "clients",
+      "to": "servers",
+      "label": "stdio"
+    },
+    {
+      "id": "servers-to-parsers",
+      "from": "servers",
+      "to": "parsers",
+      "label": "schema, OpenAPI",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "cli-to-command",
+      "from": "artisan",
+      "to": "command",
+      "label": "options"
+    },
+    {
+      "id": "command-to-parsers",
+      "from": "command",
+      "to": "parsers",
+      "label": "source file"
+    },
+    {
+      "id": "command-to-introspector",
+      "from": "command",
+      "to": "introspector",
+      "label": "--from-database",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "parsers-to-entities",
+      "from": "parsers",
+      "to": "entities",
+      "label": "definitions"
+    },
+    {
+      "id": "introspector-to-entities",
+      "from": "introspector",
+      "to": "entities",
+      "label": "reverse engineers",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "entities-to-planner",
+      "from": "entities",
+      "to": "planner",
+      "variant": "emphasis"
+    },
+    {
+      "id": "planner-to-service",
+      "from": "planner",
+      "to": "service",
+      "label": "CRUD layer",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    },
+    {
+      "id": "planner-to-extras",
+      "from": "planner",
+      "to": "extras",
+      "label": "--auth, --postman, --mcp",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "service-to-generators",
+      "from": "service",
+      "to": "generators",
+      "label": "runs 14 generators",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    },
+    {
+      "id": "generators-to-output",
+      "from": "generators",
+      "to": "output",
+      "label": "planned writes",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Inputs",
+      "items": [
+        "YAML or JSON schema, Mermaid diagrams, OpenAPI 3 or Swagger 2",
+        "Live database introspection, or interactive prompts"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Core",
+      "items": [
+        "EntitySorter orders entities so migrations run in order",
+        "A manifest keeps hand-edited files unless --force"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Templates",
+      "items": [
+        "Stubs publish to stubs/vendor/laravel-api-generator",
+        "EntityEvolutionService patches an entity with --add-fields"
+      ]
+    }
+  ]
+}

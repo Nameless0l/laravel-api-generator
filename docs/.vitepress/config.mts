@@ -49,6 +49,7 @@ const enCliSidebar = [
       { text: "CLI Reference", link: "/reference/cli" },
       { text: "Upgrading to 4.0", link: "/guide/upgrading" },
       { text: "Changelog", link: "/changelog" },
+      { text: "Package Architecture", link: "/architecture.html", target: "_self" },
     ],
   },
 ];
@@ -138,6 +139,7 @@ const frCliSidebar = [
       { text: "Référence CLI", link: "/fr/reference/cli" },
       { text: "Passer à la 4.0", link: "/fr/guide/upgrading" },
       { text: "Changelog", link: "/fr/changelog" },
+      { text: "Architecture du package", link: "/architecture.html", target: "_self" },
     ],
   },
 ];
