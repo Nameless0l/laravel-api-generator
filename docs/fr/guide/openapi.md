@@ -37,7 +37,7 @@ Chaque schéma objet de `components.schemas` (ou de `definitions` en Swagger 2.0
 | `default` | la valeur par défaut de la colonne |
 | `author: { $ref: User }` | la relation `author` (`belongsTo`) et sa colonne `author_id` |
 | `posts: { type: array, items: { $ref: Post } }` | `hasMany`, ou `belongsToMany` quand les deux schémas se listent l'un l'autre |
-| `post_id` ou `postId` à côté d'un schéma `Post` | une relation `belongsTo` au lieu d'un simple entier |
+| `post_id` ou `postId` à côté d'un schéma `Post` | une relation `belongsTo` au lieu d'un simple entier, facultative quand la propriété est nullable ou absente de `required` |
 | `deleted_at` ou `deletedAt` | les soft deletes |
 | `id` de type `string` | une clé primaire personnalisée (`uuid` avec le format `uuid`) |
 

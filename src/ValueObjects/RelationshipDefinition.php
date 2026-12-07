@@ -18,7 +18,8 @@ final readonly class RelationshipDefinition
         public ?string $pivotTable = null,
         public ?string $morphName = null,
         public ?string $relatedKey = null,
-        public ?string $relatedKeyType = null
+        public ?string $relatedKeyType = null,
+        public bool $nullable = false
     ) {
         $this->validateType($type);
         $this->validateRelatedModel($relatedModel);
@@ -26,7 +27,7 @@ final readonly class RelationshipDefinition
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, string|true>
      */
     public function toArray(): array
     {
@@ -40,7 +41,8 @@ final readonly class RelationshipDefinition
             'morphName' => $this->morphName,
             'relatedKey' => $this->relatedKey,
             'relatedKeyType' => $this->relatedKeyType,
-        ], fn (?string $value) => $value !== null);
+            'nullable' => $this->nullable ?: null,
+        ], fn (string|true|null $value) => $value !== null);
     }
 
     /**
@@ -71,7 +73,16 @@ final readonly class RelationshipDefinition
             $value('morphName'),
             $value('relatedKey'),
             $value('relatedKeyType'),
+            ($data['nullable'] ?? false) === true,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public function with(array $changes): self
+    {
+        return new self(...[...get_object_vars($this), ...$changes]);
     }
 
     private function validateType(string $type): void
@@ -139,6 +150,20 @@ final readonly class RelationshipDefinition
         }
 
         return Str::snake($this->role).'_'.($this->relatedKey ?? 'id');
+    }
+
+    /**
+     * The columns the relation adds to the table of its entity.
+     *
+     * @return array<int, string>
+     */
+    public function getColumnNames(): array
+    {
+        return match (true) {
+            $this->requiresForeignKey() => [$this->getForeignKeyName()],
+            $this->type === 'morphTo' => ["{$this->getMorphName()}_id", "{$this->getMorphName()}_type"],
+            default => [],
+        };
     }
 
     public function referencesCustomKey(): bool

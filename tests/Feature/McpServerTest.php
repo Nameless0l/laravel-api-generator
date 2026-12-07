@@ -178,6 +178,70 @@ class McpServerTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function added_fields_keep_their_declared_rules(): void
+    {
+        ApiGeneratorServer::tool(GenerateApiTool::class, ['schema' => self::SCHEMA])->assertOk();
+        ApiGeneratorServer::tool(AddFieldsTool::class, ['entity' => 'Gizmo', 'fields' => [
+            'lot' => ['type' => 'string', 'rules' => ['regex:/^(FR|CM)-\d+$/']],
+            'ref' => ['type' => 'string', 'unique' => true, 'rules' => ['regex:/^(A|B)\d+$/']],
+            'points' => ['type' => 'integer', 'rules' => 'sometimes|min:0'],
+        ]])->assertOk();
+
+        $store = (string) file_get_contents(app_path('Http/Requests/StoreGizmoRequest.php'));
+        $this->assertStringContainsString("'lot' => ['required', 'string', 'max:255', 'regex:/^(FR|CM)-\d+$/'],", $store);
+        $this->assertStringContainsString("'ref' => ['required', 'string', 'max:255', 'regex:/^(A|B)\d+$/', Rule::unique('gizmos')],", $store);
+        $this->assertStringContainsString("'points' => 'integer|sometimes|min:0',", $store);
+
+        $update = (string) file_get_contents(app_path('Http/Requests/UpdateGizmoRequest.php'));
+        $this->assertStringContainsString("'lot' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(FR|CM)-\d+$/'],", $update);
+        $this->assertStringContainsString("'points' => 'sometimes|integer|min:0',", $update);
+    }
+
+    #[Test]
+    public function added_fields_get_the_column_their_rules_need(): void
+    {
+        ApiGeneratorServer::tool(GenerateApiTool::class, ['schema' => self::SCHEMA])->assertOk();
+        ApiGeneratorServer::tool(AddFieldsTool::class, ['entity' => 'Gizmo', 'fields' => [
+            'address' => ['type' => 'string', 'rules' => 'max:500'],
+            'link' => ['type' => 'string', 'unique' => true, 'rules' => 'max:2048'],
+            'budget' => ['type' => 'decimal', 'rules' => 'min:0|max:100000000'],
+            'rate' => ['type' => 'decimal', 'rules' => 'decimal:0,4'],
+            'fee' => ['type' => 'decimal', 'unique' => true, 'rules' => 'min:0'],
+            'balance' => ['type' => 'decimal', 'rules' => 'decimal:0,8|max:21000000'],
+            'latitude' => 'float',
+        ]])->assertOk();
+
+        $migration = (string) file_get_contents((string) ((array) glob(database_path('migrations/*_to_gizmos_table.php')))[0]);
+        $this->assertStringContainsString("\$table->string('address', 500);", $migration);
+        $this->assertStringContainsString("\$table->string('link', 768)->unique();", $migration);
+        $this->assertStringContainsString("\$table->decimal('budget', 11, 2);", $migration);
+        $this->assertStringContainsString("\$table->decimal('rate', 10, 4);", $migration);
+        $this->assertStringContainsString("\$table->decimal('fee')->unique();", $migration);
+        $this->assertStringContainsString("\$table->decimal('balance', 16, 8);", $migration);
+        $this->assertStringContainsString("\$table->double('latitude');", $migration);
+
+        $model = (string) file_get_contents(base_path(self::MODEL));
+        $this->assertStringContainsString("'budget' => 'decimal:2',", $model);
+        $this->assertStringContainsString("'rate' => 'decimal:4',", $model);
+        $this->assertStringContainsString("'latitude' => 'float',", $model);
+
+        $dto = (string) file_get_contents(app_path('DTO/GizmoDTO.php'));
+        $this->assertStringContainsString('public ?string $balance = null,', $dto);
+        $this->assertStringContainsString("balance: isset(\$data['balance']) ? (string) (is_float(\$data['balance']) ? json_encode(\$data['balance']) : \$data['balance']) : null,", $dto);
+
+        $store = (string) file_get_contents(app_path('Http/Requests/StoreGizmoRequest.php'));
+        $this->assertStringContainsString("'link' => ['required', 'string', 'max:2048', 'max:768', Rule::unique('gizmos')],", $store);
+        $this->assertStringContainsString("'budget' => 'required|numeric|min:0|max:100000000',", $store);
+        $this->assertStringContainsString("'rate' => 'required|numeric|decimal:0,4|between:-999999.9999,999999.9999',", $store);
+        $this->assertStringContainsString("'fee' => ['required', 'numeric', 'min:0', 'max:999999.99', Rule::unique('gizmos')],", $store);
+        $this->assertStringContainsString("'latitude' => 'required|numeric',", $store);
+        $this->assertStringContainsString(
+            "'rate' => 'sometimes|required|numeric|decimal:0,4|between:-999999.9999,999999.9999',",
+            (string) file_get_contents(app_path('Http/Requests/UpdateGizmoRequest.php'))
+        );
+    }
+
+    #[Test]
     public function errors_come_back_with_a_stable_code(): void
     {
         ApiGeneratorServer::tool(PlanApiTool::class, ['schema' => ['entities' => []]])->assertHasErrors(['"code":"invalid_schema"']);

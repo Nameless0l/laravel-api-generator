@@ -9,6 +9,7 @@ use nameless\CodeGenerator\EntitiesGenerator\FeatureTestGenerator;
 use nameless\CodeGenerator\Support\StubLoader;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
+use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
 use PHPUnit\Framework\Attributes\Test;
 
 class GeneratedFeatureTestTest extends GeneratorTestCase
@@ -18,10 +19,11 @@ class GeneratedFeatureTestTest extends GeneratorTestCase
     /**
      * @param  array<int, FieldDefinition>  $fields
      * @param  array<string, bool>  $options
+     * @param  array<int, RelationshipDefinition>  $relationships
      */
-    private function generate(array $fields, array $options = []): string
+    private function generate(array $fields, array $options = [], array $relationships = []): string
     {
-        $ticket = new EntityDefinition(name: 'Ticket', fields: new Collection($fields), relationships: new Collection, options: $options);
+        $ticket = new EntityDefinition(name: 'Ticket', fields: new Collection($fields), relationships: new Collection($relationships), options: $options);
         (new FeatureTestGenerator(app(StubLoader::class)))->generate($ticket);
 
         return (string) file_get_contents(base_path('tests/Feature/TicketControllerTest.php'));
@@ -60,6 +62,21 @@ class GeneratedFeatureTestTest extends GeneratorTestCase
         $this->assertStringContainsString("\$this->assertDatabaseHas('tickets', [\n            'title' => 'test_title',\n        ]);", $test);
         $this->assertStringNotContainsString("'meta' => ['key' => 'value'],\n        ]);", $test);
         $this->assertStringContainsString("\$this->assertDatabaseCount('tickets', 1);", $this->generate([new FieldDefinition(name: 'meta', type: 'json')]));
+    }
+
+    #[Test]
+    public function an_empty_payload_is_tested_only_when_something_is_required(): void
+    {
+        $note = new FieldDefinition(name: 'note', type: 'text', nullable: true);
+        $vatNumber = new FieldDefinition(name: 'vat_number', type: 'string', nullable: true, validationRules: ['exclude_unless:kind,company', 'required']);
+        $views = new FieldDefinition(name: 'views', type: 'integer', validationRules: ['sometimes']);
+        $required = new RelationshipDefinition('manyToOne', 'Project', 'project');
+
+        foreach (['validates_required_fields' => false, 'validates required fields' => true] as $name => $pest) {
+            $this->assertStringContainsString($name, $this->generate([new FieldDefinition(name: 'title', type: 'string')], ['pest' => $pest]));
+            $this->assertStringContainsString($name, $this->generate([$note], ['pest' => $pest], [$required]));
+            $this->assertStringNotContainsString($name, $this->generate([$note, $vatNumber, $views], ['pest' => $pest], [$required->with(['nullable' => true])]));
+        }
     }
 
     #[Test]

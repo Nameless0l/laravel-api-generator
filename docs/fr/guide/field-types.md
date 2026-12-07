@@ -15,7 +15,8 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `integer` / `int` | `INTEGER` | `int` | `integer` |
 | `bigint` | `BIGINTEGER` | `int` | `integer` |
 | `boolean` / `bool` | `BOOLEAN` | `bool` | `boolean` |
-| `float` / `decimal` | `DECIMAL(8,2)` | `float` | `numeric` |
+| `float` | `DOUBLE` | `float` | `numeric` |
+| `decimal` | `DECIMAL(8,2)` | `float` | `numeric\|between:-999999.99,999999.99` |
 | `json` | `JSON` | `array` | `array` |
 | `date` | `DATE` | `DateTimeInterface` | `date` |
 | `time` | `TIME` | `string` | `date_format:H:i,H:i:s` |
@@ -25,6 +26,28 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `enum(a,b,...)` | `ENUM('a','b')` | backed enum + cast | `Rule::enum()` |
 
 Chaque type se propage dans toute la pile : colonne de migration, règles de validation, cast du modèle, valeur de factory, type de propriété du DTO et `@property` du PHPDoc.
+
+Quand vos règles comparent un `time` avec `after`, `before` ou `date_equals`, un `regex` des deux mêmes formats remplace `date_format`, car Laravel ne compare qu'avec son premier format.
+
+## Taille des colonnes
+
+Dans un fichier de schéma, les [règles](/fr/guide/schema-files#regles-de-validation) d'un champ dimensionnent aussi sa colonne, pour que la base puisse contenir ce que la request accepte :
+
+| Dans le schéma | Colonne |
+|----------------|---------|
+| `address: { type: string, rules: 'max:500' }` | `string('address', 500)` |
+| `link: { type: string, unique: true, rules: 'max:2048' }` | `string('link', 768)->unique()`, avec `max:768` dans les requests |
+| `budget: { type: decimal, rules: 'min:0\|max:100000000' }` | `decimal('budget', 11, 2)` |
+| `rate: { type: decimal, rules: 'decimal:0,4' }` | `decimal('rate', 10, 4)`, avec le cast `decimal:4` |
+| `total: { type: integer, rules: 'max:5000000000' }` | `bigInteger('total')` |
+
+- **`string`** : la longueur de `max`, `between` ou `size`, 255 au minimum. Au-delà de 1000 caractères, la colonne est un `text`, et au-delà de 16383 un `longText`. Une chaîne `unique` s'arrête à 768 caractères, le maximum que MySQL peut indexer, et une chaîne `primary` à 255, comme les clés étrangères qui la visent. Une chaîne avec une valeur par défaut s'arrête à 1000, car MySQL refuse une valeur par défaut littérale sur un `text`. Les requests reçoivent le même `max` quand les règles permettent plus.
+- **`text`** : un `longText` quand les règles permettent plus de 16383 caractères.
+- **`decimal`** : 6 chiffres avant la virgule et 2 après, davantage quand les bornes (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), le nombre de chiffres (`digits`, `digits_between`, `max_digits`), la valeur par défaut, `multiple_of` ou `decimal:a,b` en demandent plus. Un côté que les règles laissent ouvert est borné par la colonne : `rules: 'min:0'` donne `min:0|max:999999.99`, et une valeur plus grande reçoit un 422.
+- **`integer`** : un `bigInteger` quand ces bornes, ce nombre de chiffres ou la valeur par défaut ne tiennent pas sur 32 bits. Aucune borne n'est ajoutée, donc prenez `bigint` pour les nombres au-delà de 2147483647.
+- **`float`** : un `double`, sans bornes. Il convient aux coordonnées et aux mesures, et `decimal` convient aux montants.
+
+Au-delà de 14 chiffres en tout, le DTO garde un `decimal` sous forme de `string`, car un float PHP perd les derniers en route vers la base. Un nombre JSON est exact jusqu'à 15 chiffres : envoyez un montant plus long sous forme de chaîne. SQLite n'a pas de décimal exact et arrondit ces montants à la lecture.
 
 ## Champs enum natifs
 
@@ -132,7 +155,7 @@ En ligne de commande, ajoutez `:nullable` ou `:unique` à un champ :
 php artisan make:fullapi Product --fields="sku:string:unique,description:text:nullable"
 ```
 
-Pour les valeurs par défaut et les règles personnalisées, utilisez l'[assistant interactif](/fr/guide/generating#assistant-interactif) ou un [fichier de schéma](/fr/guide/schema-files), qui accepte un raccourci ou un mapping :
+Pour les valeurs par défaut, utilisez l'[assistant interactif](/fr/guide/generating#assistant-interactif) ou un [fichier de schéma](/fr/guide/schema-files), qui accepte un raccourci ou un mapping et prend vos propres [règles de validation](/fr/guide/schema-files#regles-de-validation) :
 
 ```yaml
 fields:

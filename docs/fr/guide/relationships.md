@@ -33,6 +33,8 @@ Les fichiers de schéma utilisent directement les noms de méthodes Eloquent :
 
 Les entités sont générées **parents d'abord**, pour que les migrations s'exécutent dans un ordre sûr vis-à-vis des clés étrangères, et les migrations pivot sont créées automatiquement pour chaque `belongsToMany`.
 
+Un `belongsTo` est obligatoire, et sa clé étrangère agit en cascade : supprimer le parent supprime ses enfants. Pour le rendre facultatif, déclarez cette clé étrangère comme un champ nullable. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
+
 ## Relations polymorphiques
 
 Les fichiers de schéma supportent `morphTo`, `morphOne` et `morphMany` :
@@ -52,6 +54,8 @@ entities:
 ```
 
 `morphTo` émet `$table->nullableMorphs('commentable')` dans la migration et `morphTo()` sur le modèle ; `morphOne` / `morphMany` pointent en retour avec le bon nom de morph. L'introspection de base détecte automatiquement les paires de colonnes `*_type` / `*_id` comme `morphTo`.
+
+La relation écrit les deux colonnes, donc un champ nommé `commentable_id` ou `commentable_type` quitte l'entité, comme celui d'une [clé étrangère](/fr/guide/schema-files#parents-facultatifs).
 
 ## Les clés primaires personnalisées se propagent
 

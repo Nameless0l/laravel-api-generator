@@ -55,9 +55,9 @@ class DTOGenerator extends AbstractGenerator
         return "public ?{$phpType} \${$name} = null,";
     }
 
-    public static function argumentLine(string $name, string $phpType): string
+    public static function argumentLine(string $name, string $phpType, ?string $type): string
     {
-        return "{$name}: ".self::validatedValue($name, $phpType).',';
+        return "{$name}: ".self::validatedValue($name, $phpType, $type).',';
     }
 
     private function generateAttributes(EntityDefinition $definition): string
@@ -72,9 +72,10 @@ class DTOGenerator extends AbstractGenerator
 
     private function generateFromValidated(EntityDefinition $definition): string
     {
+        $types = $definition->fields->pluck('type', 'name');
         $lines = [];
         foreach ($this->properties($definition) as $name => $phpType) {
-            $lines[] = self::argumentLine($name, $phpType);
+            $lines[] = self::argumentLine($name, $phpType, $types->get($name));
         }
 
         return implode("\n            ", $lines);
@@ -93,12 +94,15 @@ class DTOGenerator extends AbstractGenerator
         return $fields->merge($foreignKeys)->all();
     }
 
-    private static function validatedValue(string $key, string $phpType): string
+    private static function validatedValue(string $key, string $phpType, ?string $type): string
     {
         $value = "\$data['{$key}']";
+        // A cast keeps 14 digits of a float
+        $text = $type === 'decimal' ? "(is_float({$value}) ? json_encode({$value}) : {$value})" : $value;
 
         return match ($phpType) {
-            'int', 'float', 'bool', 'string' => "isset({$value}) ? ({$phpType}) {$value} : null",
+            'string' => "isset({$value}) ? (string) {$text} : null",
+            'int', 'float', 'bool' => "isset({$value}) ? ({$phpType}) {$value} : null",
             'array' => "isset({$value}) ? (is_array({$value}) ? {$value} : (array) json_decode({$value}, true)) : null",
             default => "{$value} ?? null",
         };

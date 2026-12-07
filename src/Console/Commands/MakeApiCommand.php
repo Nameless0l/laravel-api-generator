@@ -327,7 +327,11 @@ class MakeApiCommand extends Command
             ));
         }
 
-        $entities = EntitySorter::sortByDependencies(RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($entities)));
+        [$entities] = RelationshipSynthesizer::absorbForeignKeyFields(
+            RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($entities)),
+            'class_data.json'
+        );
+        $entities = EntitySorter::sortByDependencies($entities);
         $this->announce($entities, 'class_data.json');
 
         return $entities;
@@ -372,7 +376,10 @@ class MakeApiCommand extends Command
             $options['soft_deletes'] = true;
         }
 
-        return $options === [] ? $definition : $definition->withOptions($options);
+        // Until 4.2 a foreign key could be recorded as a field too.
+        [$definitions, $this->inputWarnings] = RelationshipSynthesizer::absorbForeignKeyFields(collect([$definition]), Manifest::PATH);
+
+        return $definitions->firstOrFail()->withOptions($options);
     }
 
     private function fieldAdditionPlan(string $addFields): GenerationPlan
@@ -563,10 +570,11 @@ class MakeApiCommand extends Command
             options: array_merge($this->cliEntityOptions(), ['soft_deletes' => $softDeletes])
         );
 
+        [$definitions, $this->inputWarnings] = RelationshipSynthesizer::absorbForeignKeyFields(collect([$definition]), 'the answers');
         $this->auth = $withAuth;
-        $plan = $this->planner->plan(new GenerationRequest(collect([$definition]), $withAuth, $withPostman, force: (bool) $this->option('force')));
+        $plan = $this->planner->plan(new GenerationRequest($definitions, $withAuth, $withPostman, force: (bool) $this->option('force')));
 
-        $this->displayPreview($definition, $softDeletes, $withAuth, $plan);
+        $this->displayPreview($definitions->firstOrFail(), $softDeletes, $withAuth, $plan);
 
         if (! $this->confirm('Confirm generation?', true)) {
             $this->warn('Generation cancelled.');

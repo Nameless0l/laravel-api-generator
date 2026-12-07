@@ -6,6 +6,7 @@ namespace nameless\CodeGenerator\Support;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use nameless\CodeGenerator\Exceptions\CodeGeneratorException;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
 
@@ -40,7 +41,8 @@ class RelationshipSynthesizer
                     continue;
                 }
 
-                if (self::hasRelationTo($target, $inverse->type, $entity->name)
+                $types = $inverse->type === 'oneToMany' ? ['oneToMany', 'oneToOne'] : [$inverse->type];
+                if (self::hasRelationTo($target, $types, $entity->name)
                     || self::roleTaken($target, $added[$target->name] ?? [], $inverse->role)) {
                     continue;
                 }
@@ -82,6 +84,52 @@ class RelationshipSynthesizer
     }
 
     /**
+     * A relation writes its own columns, so a field of the same name leaves the
+     * entity. That of a foreign key only says whether the relation is optional.
+     *
+     * @param  Collection<int, EntityDefinition>  $entities  with their related keys resolved
+     * @return array{Collection<int, EntityDefinition>, array<int, array{code: string, message: string}>} the entities, then the warnings
+     */
+    public static function absorbForeignKeyFields(Collection $entities, string $source): array
+    {
+        $warnings = [];
+
+        $entities = $entities->map(function (EntityDefinition $entity) use ($source, &$warnings) {
+            $fields = $entity->fields->keyBy('name');
+
+            $relationships = $entity->relationships->map(function (RelationshipDefinition $rel) use ($entity, $source, $fields, &$warnings) {
+                foreach ($rel->getColumnNames() as $column) {
+                    $field = $fields->pull($column);
+                    if ($field === null) {
+                        continue;
+                    }
+
+                    if ($field->isPrimary()) {
+                        throw CodeGeneratorException::invalidSchema($source, "relation '{$entity->name}.{$rel->role}': its foreign key '{$field->name}' cannot also be the primary key");
+                    }
+
+                    if ($field->unique || $field->default !== null || $field->validationRules !== [] || $field->isEnum()) {
+                        $warnings[] = [
+                            'code' => 'foreign_key_field',
+                            'message' => "{$entity->name}.{$field->name}: the relation '{$rel->role}' creates this column, only 'nullable' was kept from the field",
+                        ];
+                    }
+
+                    if ($field->nullable && $rel->requiresForeignKey()) {
+                        $rel = $rel->with(['nullable' => true]);
+                    }
+                }
+
+                return $rel;
+            });
+
+            return new EntityDefinition($entity->name, $fields->values(), $relationships, $entity->parent, $entity->options);
+        });
+
+        return [$entities, $warnings];
+    }
+
+    /**
      * @param  Collection<int, EntityDefinition>  $entities
      * @return Collection<int, EntityDefinition>
      */
@@ -105,17 +153,7 @@ class RelationshipSynthesizer
 
                 $changed = true;
 
-                return new RelationshipDefinition(
-                    type: $rel->type,
-                    relatedModel: $rel->relatedModel,
-                    role: $rel->role,
-                    foreignKey: $backReferences->first()?->getForeignKeyName(),
-                    localKey: $rel->localKey,
-                    pivotTable: $rel->pivotTable,
-                    morphName: $rel->morphName,
-                    relatedKey: $rel->relatedKey,
-                    relatedKeyType: $rel->relatedKeyType
-                );
+                return $rel->with(['foreignKey' => $backReferences->first()?->getForeignKeyName()]);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;
@@ -145,17 +183,7 @@ class RelationshipSynthesizer
 
                 $changed = true;
 
-                return new RelationshipDefinition(
-                    type: $rel->type,
-                    relatedModel: $rel->relatedModel,
-                    role: $rel->role,
-                    foreignKey: $rel->foreignKey,
-                    localKey: $rel->localKey,
-                    pivotTable: $rel->pivotTable,
-                    morphName: $rel->morphName,
-                    relatedKey: $primaryField->name,
-                    relatedKeyType: $primaryField->type
-                );
+                return $rel->with(['relatedKey' => $primaryField->name, 'relatedKeyType' => $primaryField->type]);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;
@@ -199,10 +227,13 @@ class RelationshipSynthesizer
         };
     }
 
-    private static function hasRelationTo(EntityDefinition $entity, string $type, string $relatedModel): bool
+    /**
+     * @param  array<int, string>  $types
+     */
+    private static function hasRelationTo(EntityDefinition $entity, array $types, string $relatedModel): bool
     {
         return $entity->relationships->contains(
-            fn (RelationshipDefinition $rel) => $rel->type === $type && $rel->relatedModel === $relatedModel
+            fn (RelationshipDefinition $rel) => in_array($rel->type, $types, true) && $rel->relatedModel === $relatedModel
         );
     }
 

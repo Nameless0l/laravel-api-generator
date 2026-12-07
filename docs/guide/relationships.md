@@ -33,6 +33,8 @@ Schema files use the Eloquent method names directly:
 
 Entities are generated **parents-first** so migrations run in foreign-key-safe order, and pivot migrations are created automatically for every `belongsToMany`.
 
+A `belongsTo` is required, and its foreign key cascades: deleting the parent deletes its children. To make it optional, declare that foreign key as a nullable field. See [Optional parents](/guide/schema-files#optional-parents).
+
 ## Polymorphic relations
 
 Schema files support `morphTo`, `morphOne` and `morphMany`:
@@ -52,6 +54,8 @@ entities:
 ```
 
 `morphTo` emits `$table->nullableMorphs('commentable')` in the migration and `morphTo()` on the model; `morphOne` / `morphMany` point back with the right morph name. Database introspection detects `*_type` / `*_id` column pairs as `morphTo` automatically.
+
+The relation writes both columns, so a field named `commentable_id` or `commentable_type` leaves the entity, like the one of a [foreign key](/guide/schema-files#optional-parents).
 
 ## Custom primary keys propagate
 

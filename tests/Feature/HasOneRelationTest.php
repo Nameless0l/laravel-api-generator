@@ -76,6 +76,31 @@ class HasOneRelationTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function a_has_one_is_the_inverse_of_the_declared_belongs_to(): void
+    {
+        foreach (['author', 'owner'] as $role) {
+            $this->generate(<<<YAML
+            entities:
+              Author:
+                fields:
+                  name: string
+                relations:
+                  profile: hasOne Profile
+              Profile:
+                fields:
+                  bio: text
+                relations:
+                  {$role}: belongsTo Author
+            YAML);
+
+            $author = (string) file_get_contents(app_path('Models/Author.php'));
+            $this->assertStringContainsString('public function profile(): HasOne', $author);
+            $this->assertStringNotContainsString('HasMany', $author);
+            $this->assertStringNotContainsString('profiles', $author);
+        }
+    }
+
+    #[Test]
     public function a_has_one_to_a_model_outside_the_batch_warns_about_the_missing_column(): void
     {
         File::put($this->schemaPath, <<<'YAML'

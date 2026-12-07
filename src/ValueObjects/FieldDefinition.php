@@ -19,6 +19,58 @@ final readonly class FieldDefinition
 
     private const TYPE_ALIASES = ['int', 'bool', 'UUID'];
 
+    private const OTHER_TYPES = [
+        'integer', 'numeric', 'decimal', 'boolean',
+        'array', 'list', 'contains', 'doesnt_contain', 'in_array_keys', 'required_array_keys',
+        'file', 'image', 'mimes', 'mimetypes', 'extensions', 'dimensions',
+    ];
+
+    /**
+     * Laravel compares two times with the first format of date_format only.
+     */
+    private const COMPARED_TIME = 'regex:/^(?!2[4-9])[0-2]\d:[0-5]\d(:[0-5]\d)?$/';
+
+    /**
+     * All the strings of a table share 65535 bytes on MySQL.
+     */
+    private const LONGEST_STRING = 1000;
+
+    /**
+     * The characters of four bytes that fit in a TEXT of MySQL.
+     */
+    private const LONGEST_TEXT = 16383;
+
+    /**
+     * The characters of four bytes that fit in an index of MySQL.
+     */
+    private const LONGEST_UNIQUE = 768;
+
+    /**
+     * The foreign keys toward a primary string are this long.
+     */
+    private const LONGEST_PRIMARY = 255;
+
+    /**
+     * The declared rules that take the place of each derived one.
+     */
+    private const REPLACED_BY = [
+        'required' => ['required', 'nullable', 'sometimes', 'filled', 'present', 'required_if*', 'required_unless', 'required_with*', 'present_*', 'missing*', 'prohibited*', 'exclude*'],
+        'nullable' => ['nullable', 'required'],
+        'string' => ['string', ...self::OTHER_TYPES],
+        'max:255' => ['max', 'between', 'size', ...self::OTHER_TYPES],
+        'integer' => ['integer'],
+        'boolean' => ['boolean'],
+        'uuid' => ['uuid'],
+        'numeric' => ['numeric'],
+        'array' => ['array', 'json', 'string'],
+        'date' => ['date', 'date_format'],
+        'date_format:H:i,H:i:s' => ['date_format'],
+        self::COMPARED_TIME => ['date_format'],
+    ];
+
+    /** @var array<int, string> */
+    public array $validationRules;
+
     /**
      * @param  array<int, string>  $validationRules
      * @param  array<string, mixed>  $attributes
@@ -29,11 +81,12 @@ final readonly class FieldDefinition
         public bool $nullable = false,
         public bool $unique = false,
         public ?string $default = null,
-        public array $validationRules = [],
+        array $validationRules = [],
         public array $attributes = []
     ) {
         $this->validateName($name);
         $this->validateType($type);
+        $this->validationRules = collect($validationRules)->flatMap(DeclaredRule::split(...))->values()->all();
     }
 
     /**
@@ -100,11 +153,14 @@ final readonly class FieldDefinition
     public function getDatabaseType(): string
     {
         return match ($this->type) {
-            'string' => 'string',
-            'integer', 'int' => 'integer',
+            'string', 'text' => match (true) {
+                $this->getLength() > self::LONGEST_TEXT => 'longText',
+                $this->getLength() > self::LONGEST_STRING, $this->type === 'text' => 'text',
+                default => 'string',
+            },
+            'integer', 'int' => $this->getSize()->fitsInteger() ? 'integer' : 'bigInteger',
             'boolean', 'bool' => 'boolean',
-            'text' => 'text',
-            'float' => 'decimal',
+            'float' => 'double',
             'decimal' => 'decimal',
             'json' => 'json',
             'date' => 'date',
@@ -117,13 +173,62 @@ final readonly class FieldDefinition
         };
     }
 
+    /**
+     * What follows the name of the column in its migration, empty for the default size.
+     *
+     * @return array<int, int>
+     */
+    public function getColumnArguments(): array
+    {
+        $size = $this->getSize();
+        $arguments = match ($this->getDatabaseType()) {
+            'string' => [$this->getLength()],
+            'decimal' => [$size->precision(), $size->digitsAfterPoint()],
+            default => [],
+        };
+
+        return in_array($arguments, [[255], [8, 2]], true) ? [] : $arguments;
+    }
+
+    /**
+     * The same field, bounded by what its column can hold where the declared rules allow more.
+     */
+    public function withColumnBounds(): self
+    {
+        $bounds = match ($this->type) {
+            'string' => $this->getLength() < $this->getDeclaredLength() ? ["max:{$this->getLength()}"] : [],
+            'decimal' => $this->getDecimalBounds(),
+            default => [],
+        };
+
+        return new self($this->name, $this->type, $this->nullable, $this->unique, $this->default, [...$this->validationRules, ...$bounds], $this->attributes);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function getDecimalBounds(): array
+    {
+        $size = $this->getSize();
+        $limit = str_repeat('9', $size->digitsBeforePoint()).'.'.str_repeat('9', $size->digitsAfterPoint());
+
+        return match (true) {
+            $size->lowerBound() === null && $size->upperBound() === null => ["between:-{$limit},{$limit}"],
+            $size->lowerBound() === null => ["min:-{$limit}"],
+            $size->upperBound() === null => ["max:{$limit}"],
+            default => [],
+        };
+    }
+
     public function getPhpType(): string
     {
         return match ($this->type) {
             'string', 'text', 'uuid', 'UUID' => 'string',
             'integer', 'int', 'bigint' => 'int',
             'boolean', 'bool' => 'bool',
-            'float', 'decimal' => 'float',
+            'float' => 'float',
+            // A float reaches the database with 14 digits
+            'decimal' => $this->getSize()->precision() > 14 ? 'string' : 'float',
             'json' => 'array',
             'date', 'datetime', 'timestamp', 'time' => 'string',
             default => 'string'
@@ -144,31 +249,69 @@ final readonly class FieldDefinition
         };
     }
 
-    public function getValidationRule(): string
+    /**
+     * What the type asks for, less what the declared rules already settle.
+     * Rule::unique() and Rule::enum() need a table or a class, so
+     * RequestGenerator writes them.
+     *
+     * @return array<int, string>
+     */
+    public function getDerivedRules(): array
     {
-        if (! empty($this->validationRules)) {
-            return implode('|', $this->validationRules);
-        }
-
-        $rule = match ($this->type) {
-            'string' => 'string|max:255',
-            'integer', 'int', 'bigint' => 'integer',
-            'boolean', 'bool' => 'boolean',
-            'text' => 'string',
-            'uuid', 'UUID' => 'uuid',
-            'float', 'decimal' => 'numeric',
-            'json' => 'array',
-            'date', 'datetime', 'timestamp' => 'date',
-            'time' => 'date_format:H:i,H:i:s',
-            default => 'string'
+        $type = match ($this->type) {
+            'string' => ['string', 'max:255'],
+            'integer', 'int', 'bigint' => ['integer'],
+            'boolean', 'bool' => ['boolean'],
+            'uuid', 'UUID' => ['uuid'],
+            'float', 'decimal' => ['numeric'],
+            'json' => ['array'],
+            'date', 'datetime', 'timestamp' => ['date'],
+            'time' => [$this->declares(['after*', 'before*', 'date_equals']) ? self::COMPARED_TIME : 'date_format:H:i,H:i:s'],
+            default => ['string'],
         };
 
-        $prefix = $this->nullable ? 'nullable' : 'required';
+        $derived = [$this->nullable ? 'nullable' : 'required', ...($this->isEnum() ? [] : $type)];
 
-        // Note: uniqueness is NOT appended here; a bare "unique" rule is
-        // invalid in Laravel (it needs the table). RequestGenerator emits a
-        // proper Rule::unique() using the entity's table name.
-        return "{$prefix}|{$rule}";
+        return array_values(array_filter($derived, fn (string $rule) => ! $this->declares(self::REPLACED_BY[$rule])));
+    }
+
+    /**
+     * Whether every request that leaves the field out is refused.
+     */
+    public function isRequired(): bool
+    {
+        return in_array('required', $this->getDerivedRules(), true)
+            || ($this->declares(['required', 'present']) && ! $this->declares(['sometimes', 'exclude*']));
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     */
+    private function declares(array $names): bool
+    {
+        return collect($this->validationRules)->contains(fn (string $rule) => Str::is($names, DeclaredRule::parse($rule)->name));
+    }
+
+    private function getSize(): ColumnSize
+    {
+        return new ColumnSize($this->validationRules, $this->default);
+    }
+
+    private function getLength(): int
+    {
+        return min($this->getDeclaredLength(), match (true) {
+            $this->type !== 'string' => PHP_INT_MAX,
+            $this->isPrimary() => self::LONGEST_PRIMARY,
+            $this->unique => self::LONGEST_UNIQUE,
+            // MySQL refuses a literal default on a TEXT
+            $this->default !== null => self::LONGEST_STRING,
+            default => PHP_INT_MAX,
+        });
+    }
+
+    private function getDeclaredLength(): int
+    {
+        return $this->declares(self::OTHER_TYPES) ? 255 : max(255, $this->getSize()->length() ?? 255);
     }
 
     public function isEnum(): bool
@@ -231,7 +374,7 @@ final readonly class FieldDefinition
             'date' => "'date'",
             'datetime', 'timestamp' => "'datetime'",
             'boolean', 'bool' => "'boolean'",
-            'decimal' => "'decimal:2'",
+            'decimal' => "'decimal:{$this->getSize()->digitsAfterPoint()}'",
             'float' => "'float'",
             default => null,
         };

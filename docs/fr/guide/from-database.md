@@ -27,7 +27,7 @@ La première forme convertit toutes les tables utilisateur ; les tables système
 L'introspection lit bien plus que des noms de colonnes :
 
 - **Les colonnes** avec leurs types et leur nullabilité, converties en règles de validation, casts, factories, types de DTO et PHPDoc du modèle. Un `VARCHAR(255) NOT NULL UNIQUE` devient `required|string|max:255|unique:...` plus une valeur de factory unique.
-- **Les clés étrangères** (contraintes réelles, plus la convention de nommage `<table>_id`) deviennent des relations `belongsTo`, avec le `hasMany` inverse sur le modèle parent : les deux côtés typés dans le PHPDoc.
+- **Les clés étrangères** (contraintes réelles, plus la convention de nommage `<table>_id`) deviennent des relations `belongsTo`, facultatives quand la colonne est nullable, avec le `hasMany` inverse sur le modèle parent : les deux côtés typés dans le PHPDoc.
 - **Les tables pivot** (deux clés étrangères, rien d'autre) deviennent `belongsToMany` sur les deux modèles, au lieu d'une entité intermédiaire inutile.
 - **Les paires polymorphiques** : les colonnes `commentable_type` + `commentable_id` sont détectées comme une vraie relation `morphTo`.
 - **Les colonnes enum** deviennent des backed enums PHP natifs avec cast et validation `Rule::enum()`.
@@ -37,6 +37,7 @@ L'introspection lit bien plus que des noms de colonnes :
 
 - Les migrations ne sont **pas** régénérées par défaut : les tables existent déjà. Passez `--with-migrations` quand vous les voulez comme référence versionnée.
 - La table `users` est ignorée pour que votre `app/Models/User.php` personnalisé ne soit jamais écrasé. Passez `--tables=users` explicitement si vous y tenez.
+- La taille des colonnes n'est pas lue. Avec `--with-migrations`, les migrations et les requests utilisent les tailles par défaut, `VARCHAR(255)` et `DECIMAL(8,2)` : adaptez les deux quand vos colonnes diffèrent.
 
 ## Inspecter sans générer
 

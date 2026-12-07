@@ -145,10 +145,43 @@ class OpenApiConverterTest extends TestCase
 
         $this->assertSame(['posts' => 'hasMany Post'], $entities['User']['relations']);
         $this->assertSame(['author' => 'belongsTo User', 'tags' => 'belongsToMany Tag'], $entities['Post']['relations']);
-        $this->assertArrayNotHasKey('author_id', $entities['Post']['fields']);
+        $this->assertSame(['title', 'author_id'], array_keys($entities['Post']['fields']));
         $this->assertArrayNotHasKey('relations', $entities['Tag']);
         $this->assertSame(['post' => 'belongsTo Post', 'user' => 'belongsTo User'], $entities['Comment']['relations']);
-        $this->assertSame(['body'], array_keys($entities['Comment']['fields']));
+        $this->assertSame(['body', 'post_id', 'user_id'], array_keys($entities['Comment']['fields']));
+    }
+
+    #[Test]
+    public function a_reference_and_its_id_give_one_relation_whatever_their_case(): void
+    {
+        foreach (['billingAddressId', 'billing_address_id'] as $id) {
+            foreach (['BillingAddress', 'Address'] as $target) {
+                $entities = $this->entities($this->openApi([
+                    $target => ['type' => 'object', 'properties' => ['city' => ['type' => 'string']]],
+                    'Order' => ['type' => 'object', 'properties' => [
+                        'code' => ['type' => 'string'],
+                        'billingAddress' => ['$ref' => "#/components/schemas/{$target}"],
+                        $id => ['type' => 'integer'],
+                    ]],
+                ]));
+
+                $this->assertSame(['billingAddress' => "belongsTo {$target}"], $entities['Order']['relations']);
+                $this->assertSame(['code', 'billing_address_id'], array_keys($entities['Order']['fields']));
+            }
+        }
+    }
+
+    #[Test]
+    public function a_schema_that_only_holds_relations_is_skipped(): void
+    {
+        $entities = $this->entities($this->openApi([
+            'Student' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]],
+            'Course' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string']]],
+            'Enrollment' => ['type' => 'object', 'properties' => ['studentId' => ['type' => 'integer'], 'course_id' => ['type' => 'integer']]],
+        ]));
+
+        $this->assertSame(['Student', 'Course'], array_keys($entities));
+        $this->assertSame(['openapi_schema_skipped'], $this->warningCodes());
     }
 
     #[Test]
