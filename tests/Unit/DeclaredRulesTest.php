@@ -71,6 +71,18 @@ class DeclaredRulesTest extends TestCase
                 [['starts_on' => '31/12/2026']],
                 [[], ['starts_on' => '2026-12-31']],
             ],
+            'a pattern followed by a bound' => [
+                "code: { type: string, rules: 'regex:/^[A-Z]+$/|max:3' }",
+                'required|string|regex:/^[A-Z]+$/|max:3',
+                [['code' => 'ABC']],
+                [[], ['code' => 'abc'], ['code' => 'ABCD']],
+            ],
+            'the keys of a json field' => [
+                "address: { type: json, rules: 'required_array_keys:city' }",
+                'required|array|required_array_keys:city',
+                [['address' => ['city' => 'Douala']]],
+                [[], ['address' => null], ['address' => ['zip' => '237']]],
+            ],
             'a nullable field required in one case' => [
                 "nickname: { type: string, nullable: true, rules: 'required_if:kind,vip' }",
                 'nullable|string|max:255|required_if:kind,vip',
@@ -95,7 +107,8 @@ class DeclaredRulesTest extends TestCase
         $field = fn (string $type, string $rules, bool $nullable = false) => new FieldDefinition('value', $type, $nullable, validationRules: explode('|', $rules));
 
         $presence = [
-            'required', 'nullable', 'sometimes', 'filled', 'present', 'required_if:kind,vip', 'required_with:kind', 'present_if:kind,vip',
+            'required', 'nullable', 'sometimes', 'filled', 'present', 'present_if:kind,vip',
+            'required_if:kind,vip', 'required_if_accepted:kind', 'required_unless:kind,vip', 'required_with:kind', 'required_without_all:kind',
             'missing', 'missing_with:kind', 'prohibited', 'prohibited_unless:kind,vip', 'exclude', 'exclude_if:kind,vip',
         ];
         foreach ($presence as $rule) {
@@ -163,11 +176,42 @@ class DeclaredRulesTest extends TestCase
     }
 
     #[Test]
-    public function a_manifest_written_with_an_empty_rule_is_still_read(): void
+    public function the_rules_of_a_manifest_written_by_4_2_are_still_read(): void
     {
-        $field = FieldDefinition::fromArray(['name' => 'views', 'type' => 'integer', 'validationRules' => ['']]);
+        $rules = fn (array $rules) => FieldDefinition::fromArray(['name' => 'code', 'type' => 'string', 'validationRules' => $rules])->getValidationRule();
 
-        $this->assertSame('required|integer', $field->getValidationRule());
+        $this->assertSame('required|string|max:255', $rules(['']));
+        $this->assertSame('required|string|min:3|max:10', $rules(['min:3|max:10']));
+    }
+
+    /**
+     * @param  array<int, string>  $accepted
+     * @param  array<int, string>  $refused
+     */
+    #[Test]
+    #[DataProvider('itemsOfSeveralRules')]
+    public function an_item_of_a_list_may_hold_several_rules(string $rules, string $expected, array $accepted, array $refused): void
+    {
+        $field = "code: { type: string, rules: {$rules} }";
+        $codes = fn (array $codes) => array_map(fn (string $code) => ['code' => $code], $codes);
+
+        $this->assertSame("'code' => {$expected},", $this->line($field));
+        $this->assertVerdicts($field, $codes($accepted), [[], ...$codes($refused)]);
+    }
+
+    /**
+     * @return array<string, array{string, string, array<int, string>, array<int, string>}>
+     */
+    public static function itemsOfSeveralRules(): array
+    {
+        return [
+            'two rules' => ["['min:3|max:10']", "'required|string|min:3|max:10'", ['abc', 'abcdefghij'], ['ab', 'abcdefghijk']],
+            'two items' => ["['min:3|max:10', alpha]", "'required|string|min:3|max:10|alpha'", ['abc'], ['ab', 'ab1']],
+            'an empty part' => ["['min:3||max:10|']", "'required|string|min:3|max:10'", ['abc'], ['ab', 'abcdefghijk']],
+            'a pattern at the end' => ["['min:3|regex:/^(a|b)+$/']", "['required', 'string', 'max:255', 'min:3', 'regex:/^(a|b)+$/']", ['abab'], ['ab', 'abc']],
+            'a pattern to avoid' => ["['max:10|not_regex:/^(a|b)+$/']", "['required', 'string', 'max:10', 'not_regex:/^(a|b)+$/']", ['abc'], ['abab', 'abcdefghijk']],
+            'a pattern, then an item' => ["['Regex:/^(a|b)+$/', 'min:3|max:10']", "['required', 'string', 'Regex:/^(a|b)+$/', 'min:3', 'max:10']", ['abab'], ['ab', 'abc', 'abababababa']],
+        ];
     }
 
     /**

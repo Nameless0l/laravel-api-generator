@@ -18,6 +18,23 @@ final readonly class DeclaredRule
      */
     private function __construct(public string $name, public array $parameters) {}
 
+    /**
+     * The rules of one item of a schema. A pattern may hold a pipe, so it runs to the end of the item.
+     *
+     * @return array<int, string>
+     */
+    public static function split(string $item): array
+    {
+        $rules = explode('|', $item);
+        foreach ($rules as $position => $rule) {
+            if (in_array(self::parse($rule)->name, ['regex', 'not_regex'], true)) {
+                return explode('|', $item, $position + 1);
+            }
+        }
+
+        return $rules;
+    }
+
     public static function parse(string $rule): self
     {
         [$name, $parameters] = ValidationRuleParser::parse($rule);

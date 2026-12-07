@@ -45,7 +45,7 @@ final readonly class FieldDefinition
      * The declared rules that take the place of each derived one.
      */
     private const REPLACED_BY = [
-        'required' => ['required', 'nullable', 'sometimes', 'filled', 'present', 'required_*', 'present_*', 'missing*', 'prohibited*', 'exclude*'],
+        'required' => ['required', 'nullable', 'sometimes', 'filled', 'present', 'required_if*', 'required_unless', 'required_with*', 'present_*', 'missing*', 'prohibited*', 'exclude*'],
         'nullable' => ['nullable', 'required'],
         'string' => ['string', ...self::OTHER_TYPES],
         'max:255' => ['max', 'between', 'size', ...self::OTHER_TYPES],
@@ -76,7 +76,11 @@ final readonly class FieldDefinition
     ) {
         $this->validateName($name);
         $this->validateType($type);
-        $this->validationRules = array_values(array_filter($validationRules, fn (string $rule) => trim($rule) !== ''));
+        $this->validationRules = collect($validationRules)
+            ->flatMap(DeclaredRule::split(...))
+            ->reject(fn (string $rule) => trim($rule) === '')
+            ->values()
+            ->all();
     }
 
     /**
