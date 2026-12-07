@@ -116,7 +116,7 @@ class RelationshipSynthesizer
                     }
 
                     if ($field->nullable && $rel->requiresForeignKey()) {
-                        $rel = $rel->asNullable();
+                        $rel = $rel->with(['nullable' => true]);
                     }
                 }
 
@@ -153,17 +153,7 @@ class RelationshipSynthesizer
 
                 $changed = true;
 
-                return new RelationshipDefinition(
-                    type: $rel->type,
-                    relatedModel: $rel->relatedModel,
-                    role: $rel->role,
-                    foreignKey: $backReferences->first()?->getForeignKeyName(),
-                    localKey: $rel->localKey,
-                    pivotTable: $rel->pivotTable,
-                    morphName: $rel->morphName,
-                    relatedKey: $rel->relatedKey,
-                    relatedKeyType: $rel->relatedKeyType
-                );
+                return $rel->with(['foreignKey' => $backReferences->first()?->getForeignKeyName()]);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;
@@ -193,18 +183,7 @@ class RelationshipSynthesizer
 
                 $changed = true;
 
-                return new RelationshipDefinition(
-                    type: $rel->type,
-                    relatedModel: $rel->relatedModel,
-                    role: $rel->role,
-                    foreignKey: $rel->foreignKey,
-                    localKey: $rel->localKey,
-                    pivotTable: $rel->pivotTable,
-                    morphName: $rel->morphName,
-                    relatedKey: $primaryField->name,
-                    relatedKeyType: $primaryField->type,
-                    nullable: $rel->nullable
-                );
+                return $rel->with(['relatedKey' => $primaryField->name, 'relatedKeyType' => $primaryField->type]);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;

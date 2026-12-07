@@ -77,9 +77,12 @@ final readonly class RelationshipDefinition
         );
     }
 
-    public function asNullable(): self
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public function with(array $changes): self
     {
-        return new self($this->type, $this->relatedModel, $this->role, $this->foreignKey, $this->localKey, $this->pivotTable, $this->morphName, $this->relatedKey, $this->relatedKeyType, nullable: true);
+        return new self(...[...get_object_vars($this), ...$changes]);
     }
 
     private function validateType(string $type): void

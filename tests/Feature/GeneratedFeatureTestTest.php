@@ -75,7 +75,7 @@ class GeneratedFeatureTestTest extends GeneratorTestCase
         foreach (['validates_required_fields' => false, 'validates required fields' => true] as $name => $pest) {
             $this->assertStringContainsString($name, $this->generate([new FieldDefinition(name: 'title', type: 'string')], ['pest' => $pest]));
             $this->assertStringContainsString($name, $this->generate([$note], ['pest' => $pest], [$required]));
-            $this->assertStringNotContainsString($name, $this->generate([$note, $vatNumber, $views], ['pest' => $pest], [$required->asNullable()]));
+            $this->assertStringNotContainsString($name, $this->generate([$note, $vatNumber, $views], ['pest' => $pest], [$required->with(['nullable' => true])]));
         }
     }
 
