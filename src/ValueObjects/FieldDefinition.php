@@ -22,9 +22,24 @@ final readonly class FieldDefinition
     private const OTHER_TYPES = ['integer', 'numeric', 'decimal', 'boolean', 'array', 'list', 'file', 'image'];
 
     /**
-     * The characters of four bytes that fit in a VARCHAR of MySQL.
+     * All the strings of a table share 65535 bytes on MySQL.
      */
-    private const LONGEST_STRING = 16383;
+    private const LONGEST_STRING = 1000;
+
+    /**
+     * The characters of four bytes that fit in a TEXT of MySQL.
+     */
+    private const LONGEST_TEXT = 16383;
+
+    /**
+     * The characters of four bytes that fit in an index of MySQL.
+     */
+    private const LONGEST_UNIQUE = 768;
+
+    /**
+     * The foreign keys toward a primary string are this long.
+     */
+    private const LONGEST_PRIMARY = 255;
 
     /**
      * The declared rules that take the place of each derived one.
@@ -128,10 +143,13 @@ final readonly class FieldDefinition
     public function getDatabaseType(): string
     {
         return match ($this->type) {
-            'string' => $this->getLength() > self::LONGEST_STRING ? 'text' : 'string',
+            'string', 'text' => match (true) {
+                $this->getLength() > self::LONGEST_TEXT => 'longText',
+                $this->getLength() > self::LONGEST_STRING, $this->type === 'text' => 'text',
+                default => 'string',
+            },
             'integer', 'int' => $this->getSize()->fitsInteger() ? 'integer' : 'bigInteger',
             'boolean', 'bool' => 'boolean',
-            'text' => 'text',
             'float' => 'double',
             'decimal' => 'decimal',
             'json' => 'json',
@@ -163,24 +181,33 @@ final readonly class FieldDefinition
     }
 
     /**
-     * The same field, bounded by what its column can hold where the declared rules leave it free.
+     * The same field, bounded by what its column can hold where the declared rules allow more.
      */
     public function withColumnBounds(): self
     {
-        if ($this->type !== 'decimal') {
-            return $this;
-        }
+        $bounds = match ($this->type) {
+            'string' => $this->getLength() < $this->getDeclaredLength() ? ["max:{$this->getLength()}"] : [],
+            'decimal' => $this->getDecimalBounds(),
+            default => [],
+        };
 
+        return new self($this->name, $this->type, $this->nullable, $this->unique, $this->default, [...$this->validationRules, ...$bounds], $this->attributes);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function getDecimalBounds(): array
+    {
         $size = $this->getSize();
         $limit = str_repeat('9', $size->digitsBeforePoint()).'.'.str_repeat('9', $size->digitsAfterPoint());
-        $bounds = match (true) {
+
+        return match (true) {
             $size->lowerBound() === null && $size->upperBound() === null => ["between:-{$limit},{$limit}"],
             $size->lowerBound() === null => ["min:-{$limit}"],
             $size->upperBound() === null => ["max:{$limit}"],
             default => [],
         };
-
-        return new self($this->name, $this->type, $this->nullable, $this->unique, $this->default, [...$this->validationRules, ...$bounds], $this->attributes);
     }
 
     public function getPhpType(): string
@@ -255,6 +282,18 @@ final readonly class FieldDefinition
     }
 
     private function getLength(): int
+    {
+        return min($this->getDeclaredLength(), match (true) {
+            $this->type !== 'string' => PHP_INT_MAX,
+            $this->isPrimary() => self::LONGEST_PRIMARY,
+            $this->unique => self::LONGEST_UNIQUE,
+            // MySQL refuses a literal default on a TEXT
+            $this->default !== null => self::LONGEST_STRING,
+            default => PHP_INT_MAX,
+        });
+    }
+
+    private function getDeclaredLength(): int
     {
         return $this->declares(self::OTHER_TYPES) ? 255 : max(255, $this->getSize()->length() ?? 255);
     }

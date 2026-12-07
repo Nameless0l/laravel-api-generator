@@ -203,6 +203,7 @@ class McpServerTest extends GeneratorTestCase
         ApiGeneratorServer::tool(GenerateApiTool::class, ['schema' => self::SCHEMA])->assertOk();
         ApiGeneratorServer::tool(AddFieldsTool::class, ['entity' => 'Gizmo', 'fields' => [
             'address' => ['type' => 'string', 'rules' => 'max:500'],
+            'link' => ['type' => 'string', 'unique' => true, 'rules' => 'max:2048'],
             'budget' => ['type' => 'decimal', 'rules' => 'min:0|max:100000000'],
             'rate' => ['type' => 'decimal', 'rules' => 'decimal:0,4'],
             'fee' => ['type' => 'decimal', 'unique' => true, 'rules' => 'min:0'],
@@ -211,6 +212,7 @@ class McpServerTest extends GeneratorTestCase
 
         $migration = (string) file_get_contents((string) ((array) glob(database_path('migrations/*_to_gizmos_table.php')))[0]);
         $this->assertStringContainsString("\$table->string('address', 500);", $migration);
+        $this->assertStringContainsString("\$table->string('link', 768)->unique();", $migration);
         $this->assertStringContainsString("\$table->decimal('budget', 11, 2);", $migration);
         $this->assertStringContainsString("\$table->decimal('rate', 10, 4);", $migration);
         $this->assertStringContainsString("\$table->decimal('fee')->unique();", $migration);
@@ -222,6 +224,7 @@ class McpServerTest extends GeneratorTestCase
         $this->assertStringContainsString("'latitude' => 'float',", $model);
 
         $store = (string) file_get_contents(app_path('Http/Requests/StoreGizmoRequest.php'));
+        $this->assertStringContainsString("'link' => ['required', 'string', 'max:2048', 'max:768', Rule::unique('gizmos')],", $store);
         $this->assertStringContainsString("'budget' => 'required|numeric|min:0|max:100000000',", $store);
         $this->assertStringContainsString("'rate' => 'required|numeric|decimal:0,4|between:-999999.9999,999999.9999',", $store);
         $this->assertStringContainsString("'fee' => ['required', 'numeric', 'min:0', 'max:999999.99', Rule::unique('gizmos')],", $store);

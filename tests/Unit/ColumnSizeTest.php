@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace nameless\CodeGenerator\Tests\Unit;
 
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use nameless\CodeGenerator\EntitiesGenerator\MigrationGenerator;
 use nameless\CodeGenerator\Tests\AssertsRules;
 use nameless\CodeGenerator\Tests\TestCase;
@@ -46,6 +48,20 @@ class ColumnSizeTest extends TestCase
                 'required|string|max:500',
                 [str_repeat('a', 500)],
                 [str_repeat('a', 501)],
+            ],
+            'a string longer than 1000 characters' => [
+                "story: { type: string, rules: 'max:1001' }",
+                "text('story')",
+                'required|string|max:1001',
+                [str_repeat('a', 1001)],
+                [str_repeat('a', 1002)],
+            ],
+            'a string with a default, which a text cannot have on MySQL' => [
+                "motto: { type: string, default: none, rules: 'max:2000' }",
+                "string('motto', 1000)->default('none')",
+                'required|string|max:2000|max:1000',
+                [str_repeat('a', 1000)],
+                [str_repeat('a', 1001)],
             ],
             'a decimal' => [
                 'price: decimal',
@@ -96,6 +112,13 @@ class ColumnSizeTest extends TestCase
                 [5000000000],
                 [5000000001],
             ],
+            'an integer of thirteen digits' => [
+                "barcode: { type: integer, rules: 'digits:13' }",
+                "bigInteger('barcode')",
+                'required|integer|digits:13',
+                [4006381333931],
+                [400638133393, 40063813339310],
+            ],
             'a plain integer' => [
                 'views: integer',
                 "integer('views')",
@@ -125,11 +148,17 @@ class ColumnSizeTest extends TestCase
         yield 'size' => ['string', 'size:300', "string('size', 300)"];
         yield 'the shortest length' => ['string', 'max:500|between:1,300', "string('size', 300)"];
         yield 'min is not a length' => ['string', 'min:300', "string('size')"];
-        yield 'the longest string' => ['string', 'max:16383', "string('size', 16383)"];
-        yield 'longer than a string' => ['string', 'max:16384', "text('size')"];
+        yield 'the longest string' => ['string', 'max:1000', "string('size', 1000)"];
+        yield 'longer than a string' => ['string', 'max:1001', "text('size')"];
+        yield 'longer than a string, with a default' => ['string', 'max:1001', "string('size', 1000)->default('none')", 'none'];
+        yield 'a string, the longest text' => ['string', 'max:16383', "text('size')"];
+        yield 'a string longer than a text' => ['string', 'max:16384', "longText('size')"];
         yield 'a string that holds a number' => ['string', 'numeric|max:500', "string('size')"];
         yield 'a string that holds a file' => ['string', 'file|max:20480', "string('size')"];
         yield 'a text' => ['text', 'max:500', "text('size')"];
+        yield 'the longest text' => ['text', 'max:16383', "text('size')"];
+        yield 'longer than a text' => ['text', 'max:16384', "longText('size')"];
+        yield 'a text that holds a number' => ['text', 'numeric|max:20000', "text('size')"];
 
         yield 'bounds that fit' => ['decimal', 'between:0,100', "decimal('size')"];
         yield 'an upper bound' => ['decimal', 'between:0,1000000', "decimal('size', 9, 2)"];
@@ -154,9 +183,49 @@ class ColumnSizeTest extends TestCase
         yield 'the largest integer' => ['integer', 'between:-2147483648,2147483647', "integer('size')"];
         yield 'above the largest integer' => ['integer', 'max:2147483648', "bigInteger('size')"];
         yield 'below the smallest integer' => ['int', 'min:-2147483649', "bigInteger('size')"];
+        yield 'digits that fit' => ['integer', 'digits:9', "integer('size')"];
+        yield 'digits' => ['integer', 'digits:10', "bigInteger('size')"];
+        yield 'a range of digits that fits' => ['integer', 'digits_between:1,9', "integer('size')"];
+        yield 'a range of digits' => ['integer', 'digits_between:1,10', "bigInteger('size')"];
+        yield 'the tightest of the digits and the bound' => ['integer', 'digits_between:1,12|max:100', "integer('size')"];
         yield 'a default above the largest integer' => ['integer', 'min:0', "bigInteger('size')->default('3000000000')", '3000000000'];
         yield 'a bigint' => ['bigint', 'max:10', "bigInteger('size')"];
         yield 'a float takes any size' => ['float', 'max:100000000|decimal:0,6', "double('size')"];
+    }
+
+    #[Test]
+    #[DataProvider('keys')]
+    public function a_key_is_never_longer_than_its_index(string $options, string $column, string $rules, mixed $accepted, mixed $refused): void
+    {
+        Schema::create('vouchers', function (Blueprint $table) {
+            $table->id();
+            $table->string('code');
+        });
+        $field = "code: { type: string, {$options} }";
+
+        $this->assertSame("\$table->{$column};", $this->column($field));
+        $this->assertSame("'code' => ['required', {$rules}, Rule::unique('vouchers')],", $this->line($field));
+        $this->assertVerdicts($field, [['code' => $accepted]], [[], ['code' => $refused]]);
+        $this->assertVerdicts($field, [[], ['code' => $accepted]], [['code' => $refused]], update: true);
+    }
+
+    /**
+     * @return array<string, array{string, string, string, mixed, mixed}>
+     */
+    public static function keys(): array
+    {
+        $letters = fn (int $count) => str_repeat('a', $count);
+
+        return [
+            'unique' => ["unique: true, rules: 'max:2048'", "string('code', 768)->unique()", "'string', 'max:2048', 'max:768'", $letters(768), $letters(769)],
+            'unique, the longest' => ["unique: true, rules: 'max:768'", "string('code', 768)->unique()", "'string', 'max:768'", $letters(768), $letters(769)],
+            'unique, longer than a text' => ["unique: true, rules: 'max:20000'", "string('code', 768)->unique()", "'string', 'max:20000', 'max:768'", $letters(768), $letters(769)],
+            'unique, with a default' => ["unique: true, default: none, rules: 'max:2048'", "string('code', 768)->unique()->default('none')", "'string', 'max:2048', 'max:768'", $letters(768), $letters(769)],
+            'unique, a number' => ["unique: true, rules: 'numeric|max:5000'", "string('code')->unique()", "'numeric', 'max:5000'", 5000, 5001],
+            'primary' => ["primary: true, rules: 'max:500'", "string('code')->primary()", "'string', 'max:500', 'max:255'", $letters(255), $letters(256)],
+            'primary, shorter' => ["primary: true, rules: 'max:60'", "string('code')->primary()", "'string', 'max:60'", $letters(60), $letters(61)],
+            'primary and unique' => ["primary: true, unique: true, rules: 'max:500'", "string('code')->primary()", "'string', 'max:500', 'max:255'", $letters(255), $letters(256)],
+        ];
     }
 
     #[Test]

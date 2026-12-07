@@ -52,8 +52,11 @@ final readonly class ColumnSize
 
     public function fitsInteger(): bool
     {
-        foreach ($this->largestNumbers() as $number) {
-            if ((float) $number < -2147483648 || (float) $number > 2147483647) {
+        $digits = $this->arguments(['digits' => 0, 'digits_between' => 1]);
+        $upperBounds = [...$this->arguments(self::UPPER_BOUNDS), ...array_map(fn (string $count) => 10 ** (int) $count - 1, $digits)];
+
+        foreach ([$this->lowerBound(), min($upperBounds ?: [null]), $this->default] as $number) {
+            if (is_numeric($number) && ((float) $number < -2147483648 || (float) $number > 2147483647)) {
                 return false;
             }
         }
@@ -63,7 +66,8 @@ final readonly class ColumnSize
 
     public function digitsBeforePoint(): int
     {
-        $needed = array_map(fn (string $number) => self::digits($number)[0], $this->largestNumbers());
+        $numbers = array_filter([$this->lowerBound(), $this->upperBound(), $this->default], is_numeric(...));
+        $needed = array_map(fn (string $number) => self::digits($number)[0], $numbers);
 
         return min(35, max([6, ...$needed]));
     }
@@ -75,14 +79,6 @@ final readonly class ColumnSize
         $allowed = [...$this->arguments(['decimal' => 0]), ...$this->arguments(['decimal' => 1])];
 
         return min(30, max([2, ...$needed, ...array_map('intval', $allowed)]));
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function largestNumbers(): array
-    {
-        return array_filter([$this->lowerBound(), $this->upperBound(), $this->default], is_numeric(...));
     }
 
     /**
