@@ -84,8 +84,8 @@ class RelationshipSynthesizer
     }
 
     /**
-     * The relation writes the column of its foreign key, so a field of the
-     * same name leaves the entity and only says whether the relation is optional.
+     * A relation writes its own columns, so a field of the same name leaves the
+     * entity. That of a foreign key only says whether the relation is optional.
      *
      * @param  Collection<int, EntityDefinition>  $entities  with their related keys resolved
      * @return array{Collection<int, EntityDefinition>, array<int, array{code: string, message: string}>} the entities, then the warnings
@@ -98,23 +98,29 @@ class RelationshipSynthesizer
             $fields = $entity->fields->keyBy('name');
 
             $relationships = $entity->relationships->map(function (RelationshipDefinition $rel) use ($entity, $source, $fields, &$warnings) {
-                $field = $rel->requiresForeignKey() ? $fields->pull($rel->getForeignKeyName()) : null;
-                if ($field === null) {
-                    return $rel;
+                foreach ($rel->getColumnNames() as $column) {
+                    $field = $fields->pull($column);
+                    if ($field === null) {
+                        continue;
+                    }
+
+                    if ($field->isPrimary()) {
+                        throw CodeGeneratorException::invalidSchema($source, "relation '{$entity->name}.{$rel->role}': its foreign key '{$field->name}' cannot also be the primary key");
+                    }
+
+                    if ($field->unique || $field->default !== null || $field->validationRules !== [] || $field->isEnum()) {
+                        $warnings[] = [
+                            'code' => 'foreign_key_field',
+                            'message' => "{$entity->name}.{$field->name}: the relation '{$rel->role}' creates this column, only 'nullable' was kept from the field",
+                        ];
+                    }
+
+                    if ($field->nullable && $rel->requiresForeignKey()) {
+                        $rel = $rel->asNullable();
+                    }
                 }
 
-                if ($field->isPrimary()) {
-                    throw CodeGeneratorException::invalidSchema($source, "relation '{$entity->name}.{$rel->role}': its foreign key '{$field->name}' cannot also be the primary key");
-                }
-
-                if ($field->unique || $field->default !== null || $field->validationRules !== []) {
-                    $warnings[] = [
-                        'code' => 'foreign_key_field',
-                        'message' => "{$entity->name}.{$field->name}: the relation '{$rel->role}' creates this column, only 'nullable' was kept from the field",
-                    ];
-                }
-
-                return $field->nullable ? $rel->asNullable() : $rel;
+                return $rel;
             });
 
             return new EntityDefinition($entity->name, $fields->values(), $relationships, $entity->parent, $entity->options);

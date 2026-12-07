@@ -33,9 +33,9 @@ class OptionalRelationTest extends GeneratorTestCase
           branch: belongsTo Branch
     YAML;
 
-    protected array $generatedEntities = ['Customer', 'Branch', 'Invoice', 'Section', 'Student', 'Enrollment'];
+    protected array $generatedEntities = ['Customer', 'Branch', 'Invoice', 'Section', 'Student', 'Enrollment', 'Remark'];
 
-    protected array $generatedTables = ['customers', 'branches', 'invoices', 'sections', 'students', 'enrollments'];
+    protected array $generatedTables = ['customers', 'branches', 'invoices', 'sections', 'students', 'enrollments', 'remarks'];
 
     private string $routes = '';
 
@@ -203,6 +203,26 @@ class OptionalRelationTest extends GeneratorTestCase
         $this->postJson('/api/sections', ['title' => 'Root'])->assertCreated();
         $this->postJson('/api/sections', ['title' => 'Leaf', 'parent_id' => 1])->assertCreated();
         $this->assertSame([null, 1], DB::table('sections')->orderBy('id')->pluck('parent_id')->all());
+    }
+
+    #[Test]
+    public function a_morph_to_writes_its_columns_once(): void
+    {
+        $this->generate(<<<'YAML'
+        entities:
+          Remark:
+            fields:
+              body: text
+              remarkable_id: bigint nullable
+              remarkable_type: string nullable
+            relations:
+              remarkable: morphTo
+        YAML);
+        $this->migrate('remarks');
+
+        $this->assertEqualsCanonicalizing(['id', 'body', 'created_at', 'updated_at', 'remarkable_type', 'remarkable_id'], Schema::getColumnListing('remarks'));
+        $this->postJson('/api/remarks', ['body' => 'Clear'])->assertCreated();
+        $this->getJson('/api/remarks/1')->assertOk()->assertJsonPath('data.body', 'Clear');
     }
 
     #[Test]

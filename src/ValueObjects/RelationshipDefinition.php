@@ -149,6 +149,20 @@ final readonly class RelationshipDefinition
         return Str::snake($this->role).'_'.($this->relatedKey ?? 'id');
     }
 
+    /**
+     * The columns the relation adds to the table of its entity.
+     *
+     * @return array<int, string>
+     */
+    public function getColumnNames(): array
+    {
+        return match (true) {
+            $this->requiresForeignKey() => [$this->getForeignKeyName()],
+            $this->type === 'morphTo' => ["{$this->getMorphName()}_id", "{$this->getMorphName()}_type"],
+            default => [],
+        };
+    }
+
     public function referencesCustomKey(): bool
     {
         return $this->relatedKey !== null && $this->relatedKey !== 'id';

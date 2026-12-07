@@ -37,6 +37,17 @@ class ForeignKeyFieldTest extends TestCase
     }
 
     /**
+     * @param  array<string, mixed>  $fields
+     * @param  string|array<string, string>  $relation
+     */
+    private function remark(array $fields, string|array $relation = 'morphTo'): EntityDefinition
+    {
+        return $this->parser
+            ->parseArray(['entities' => ['Remark' => ['fields' => ['body' => 'text', ...$fields], 'relations' => ['remarkable' => $relation]]]], source: 'api-schema.yaml')
+            ->firstOrFail();
+    }
+
+    /**
      * @param  array<int, string>  $fields
      */
     private function assertForeignKey(EntityDefinition $entity, string $column, bool $nullable, array $fields): void
@@ -85,6 +96,27 @@ class ForeignKeyFieldTest extends TestCase
         }
     }
 
+    #[Test]
+    public function the_fields_named_like_the_columns_of_a_morph_to_leave_them_to_the_relation(): void
+    {
+        $fields = ['remarkable_id' => 'bigint nullable', 'remarkable_type' => 'string'];
+
+        $this->assertEquals($this->remark([]), $this->remark($fields));
+        $this->assertSame([], $this->parser->getWarnings());
+        $this->assertSame(['body', 'remarkable_id'], $this->remark(['remarkable_id' => 'bigint', 'owner_id' => 'bigint'], ['type' => 'morphTo', 'name' => 'owner'])->fields->pluck('name')->all());
+    }
+
+    #[Test]
+    public function what_a_morph_to_cannot_keep_is_reported_for_each_column(): void
+    {
+        $this->remark(['remarkable_id' => ['type' => 'bigint', 'rules' => 'min:1'], 'remarkable_type' => ['enum' => ['post', 'video']]]);
+
+        $this->assertSame([
+            ['code' => 'foreign_key_field', 'message' => "Remark.remarkable_id: the relation 'remarkable' creates this column, only 'nullable' was kept from the field"],
+            ['code' => 'foreign_key_field', 'message' => "Remark.remarkable_type: the relation 'remarkable' creates this column, only 'nullable' was kept from the field"],
+        ], $this->parser->getWarnings());
+    }
+
     /**
      * @param  array<string, mixed>  $field
      */
@@ -109,6 +141,7 @@ class ForeignKeyFieldTest extends TestCase
             'unique' => [['unique' => true]],
             'a default' => [['default' => 1]],
             'rules' => [['rules' => 'min:1']],
+            'the values of an enum' => [['enum' => [1, 2]]],
         ];
     }
 
@@ -130,6 +163,14 @@ class ForeignKeyFieldTest extends TestCase
             $this->assertSame('invalid_schema', $e->errorCode);
             $this->assertSame("Invalid schema in api-schema.yaml: relation 'Invoice.customer': its foreign key 'customer_id' cannot also be the primary key", $e->getMessage());
         }
+    }
+
+    #[Test]
+    public function a_column_of_a_morph_to_cannot_also_be_the_primary_key(): void
+    {
+        $this->expectExceptionMessage("Invalid schema in api-schema.yaml: relation 'Remark.remarkable': its foreign key 'remarkable_id' cannot also be the primary key");
+
+        $this->remark(['remarkable_id' => 'bigint primary']);
     }
 
     #[Test]
