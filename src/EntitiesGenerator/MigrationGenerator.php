@@ -145,7 +145,9 @@ class MigrationGenerator extends AbstractGenerator
             return "\$table->enum('{$field->name}', [{$values}]){$modifiers};";
         }
 
-        return "\$table->{$field->getDatabaseType()}('{$field->name}'){$modifiers};";
+        $arguments = implode(', ', ["'{$field->name}'", ...$field->getColumnArguments()]);
+
+        return "\$table->{$field->getDatabaseType()}({$arguments}){$modifiers};";
     }
 
     private function generateForeignKeys(EntityDefinition $definition): string

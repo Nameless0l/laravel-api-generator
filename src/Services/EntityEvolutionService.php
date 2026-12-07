@@ -402,9 +402,11 @@ class EntityEvolutionService
     {
         $table = Str::plural(Str::snake($entity));
 
-        return $fields->map(fn (FieldDefinition $f) => "            '{$f->name}' => ".($f->unique && ! $f->isEnum()
-            ? RequestGenerator::uniqueRule($f, $table, $update, $current)
-            : RequestGenerator::fieldRule($f, $update, $entity)).',');
+        return $fields
+            ->map(fn (FieldDefinition $f) => $f->withColumnBounds())
+            ->map(fn (FieldDefinition $f) => "            '{$f->name}' => ".($f->unique && ! $f->isEnum()
+                ? RequestGenerator::uniqueRule($f, $table, $update, $current)
+                : RequestGenerator::fieldRule($f, $update, $entity)).',');
     }
 
     /**

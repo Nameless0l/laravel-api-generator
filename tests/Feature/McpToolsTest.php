@@ -119,6 +119,7 @@ class McpToolsTest extends GeneratorTestCase
         Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => [
             'country' => ['type' => 'string', 'rules' => ['regex:/^(FR|CM)$/']],
             'points' => ['type' => 'integer', 'rules' => 'min:0'],
+            'price' => 'decimal',
             'state' => ['enum' => ['open', 'closed'], 'rules' => 'not_in:closed'],
         ]]])]);
 
@@ -126,12 +127,14 @@ class McpToolsTest extends GeneratorTestCase
         $this->assertParses($create);
         $this->assertStringContainsString("'country' => ['required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $create);
         $this->assertStringContainsString("'points' => 'required|integer|min:0',", $create);
+        $this->assertStringContainsString("'price' => 'required|numeric|between:-999999.99,999999.99',", $create);
         $this->assertStringContainsString("'state' => ['required', Rule::enum(TicketState::class), 'not_in:closed'],", $create);
 
         $update = $this->tool('Ticket', 'UpdateTicketTool');
         $this->assertParses($update);
         $this->assertStringContainsString("'country' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $update);
         $this->assertStringContainsString("'points' => 'sometimes|required|integer|min:0',", $update);
+        $this->assertStringContainsString("'price' => 'sometimes|required|numeric|between:-999999.99,999999.99',", $update);
     }
 
     #[Test]

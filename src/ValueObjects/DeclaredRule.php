@@ -14,11 +14,14 @@ final readonly class DeclaredRule
 {
     /**
      * @param  string  $name  in snake case
+     * @param  array<int, string>  $parameters
      */
-    private function __construct(public string $name) {}
+    private function __construct(public string $name, public array $parameters) {}
 
     public static function parse(string $rule): self
     {
-        return new self(Str::snake(ValidationRuleParser::parse($rule)[0]));
+        [$name, $parameters] = ValidationRuleParser::parse($rule);
+
+        return new self(Str::snake($name), array_map(fn (mixed $parameter) => trim((string) $parameter), array_values($parameters)));
     }
 }

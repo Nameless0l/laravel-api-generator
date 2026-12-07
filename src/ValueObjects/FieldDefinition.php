@@ -22,6 +22,11 @@ final readonly class FieldDefinition
     private const OTHER_TYPES = ['integer', 'numeric', 'decimal', 'boolean', 'array', 'list', 'file', 'image'];
 
     /**
+     * The characters of four bytes that fit in a VARCHAR of MySQL.
+     */
+    private const LONGEST_STRING = 16383;
+
+    /**
      * The declared rules that take the place of each derived one.
      */
     private const REPLACED_BY = [
@@ -123,11 +128,11 @@ final readonly class FieldDefinition
     public function getDatabaseType(): string
     {
         return match ($this->type) {
-            'string' => 'string',
-            'integer', 'int' => 'integer',
+            'string' => $this->getLength() > self::LONGEST_STRING ? 'text' : 'string',
+            'integer', 'int' => $this->getSize()->fitsInteger() ? 'integer' : 'bigInteger',
             'boolean', 'bool' => 'boolean',
             'text' => 'text',
-            'float' => 'decimal',
+            'float' => 'double',
             'decimal' => 'decimal',
             'json' => 'json',
             'date' => 'date',
@@ -138,6 +143,44 @@ final readonly class FieldDefinition
             'bigint' => 'bigInteger',
             default => 'string'
         };
+    }
+
+    /**
+     * What follows the name of the column in its migration, empty for the default size.
+     *
+     * @return array<int, int>
+     */
+    public function getColumnArguments(): array
+    {
+        $size = $this->getSize();
+        $arguments = match ($this->getDatabaseType()) {
+            'string' => [$this->getLength()],
+            'decimal' => [$size->digitsBeforePoint() + $size->digitsAfterPoint(), $size->digitsAfterPoint()],
+            default => [],
+        };
+
+        return in_array($arguments, [[255], [8, 2]], true) ? [] : $arguments;
+    }
+
+    /**
+     * The same field, bounded by what its column can hold where the declared rules leave it free.
+     */
+    public function withColumnBounds(): self
+    {
+        if ($this->type !== 'decimal') {
+            return $this;
+        }
+
+        $size = $this->getSize();
+        $limit = str_repeat('9', $size->digitsBeforePoint()).'.'.str_repeat('9', $size->digitsAfterPoint());
+        $bounds = match (true) {
+            $size->lowerBound() === null && $size->upperBound() === null => ["between:-{$limit},{$limit}"],
+            $size->lowerBound() === null => ["min:-{$limit}"],
+            $size->upperBound() === null => ["max:{$limit}"],
+            default => [],
+        };
+
+        return new self($this->name, $this->type, $this->nullable, $this->unique, $this->default, [...$this->validationRules, ...$bounds], $this->attributes);
     }
 
     public function getPhpType(): string
@@ -194,12 +237,26 @@ final readonly class FieldDefinition
         };
 
         $derived = [$this->nullable ? 'nullable' : 'required', ...($this->isEnum() ? [] : $type)];
-        $declared = collect($this->validationRules)->map(fn (string $rule) => DeclaredRule::parse($rule)->name);
 
-        return array_values(array_filter(
-            $derived,
-            fn (string $rule) => ! $declared->contains(fn (string $name) => Str::is(self::REPLACED_BY[$rule], $name))
-        ));
+        return array_values(array_filter($derived, fn (string $rule) => ! $this->declares(self::REPLACED_BY[$rule])));
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     */
+    private function declares(array $names): bool
+    {
+        return collect($this->validationRules)->contains(fn (string $rule) => Str::is($names, DeclaredRule::parse($rule)->name));
+    }
+
+    private function getSize(): ColumnSize
+    {
+        return new ColumnSize($this->validationRules, $this->default);
+    }
+
+    private function getLength(): int
+    {
+        return $this->declares(self::OTHER_TYPES) ? 255 : max(255, $this->getSize()->length() ?? 255);
     }
 
     public function isEnum(): bool
@@ -262,7 +319,7 @@ final readonly class FieldDefinition
             'date' => "'date'",
             'datetime', 'timestamp' => "'datetime'",
             'boolean', 'bool' => "'boolean'",
-            'decimal' => "'decimal:2'",
+            'decimal' => "'decimal:{$this->getSize()->digitsAfterPoint()}'",
             'float' => "'float'",
             default => null,
         };

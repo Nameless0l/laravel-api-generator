@@ -139,6 +139,8 @@ class RequestGenerator extends AbstractGenerator
             });
 
         $rules = $definition->fields->map(function (FieldDefinition $field) use ($definition, $update, $current) {
+            // The definition of an existing table does not hold the size of its columns
+            $field = $definition->skipsMigration() && ! $field->wasAdded() ? $field : $field->withColumnBounds();
             $rule = $field->isEnum() || (! $field->unique && ! $field->isPrimary())
                 ? self::fieldRule($field, $update, $definition->name)
                 : self::uniqueRule($field, $definition->getTableName(), $update, $current, $definition->getPrimaryKeyName());
