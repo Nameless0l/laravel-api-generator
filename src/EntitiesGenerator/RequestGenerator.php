@@ -169,17 +169,19 @@ class RequestGenerator extends AbstractGenerator
     }
 
     /**
-     * @return array{array<int, string>, array<int, string>} the derived rules, then the declared ones
+     * Laravel stops at a failed `required` and at an exclusion, so these come before the type.
+     *
+     * @return array{array<int, string>, array<int, string>} the rules on both sides of Rule::enum()
      */
     private static function rulesOf(FieldDefinition $field, bool $update): array
     {
-        if (! $update) {
-            return [$field->getDerivedRules(), $field->validationRules];
-        }
+        [$first, $others] = collect($field->validationRules)
+            ->reject(fn (string $rule) => $update && DeclaredRule::parse($rule)->name === 'sometimes')
+            ->partition(fn (string $rule) => Str::is(['required', 'exclude*'], DeclaredRule::parse($rule)->name));
 
         return [
-            ['sometimes', ...$field->getDerivedRules()],
-            array_values(array_filter($field->validationRules, fn (string $rule) => DeclaredRule::parse($rule)->name !== 'sometimes')),
+            [...($update ? ['sometimes'] : []), ...$first, ...$field->getDerivedRules()],
+            [...$others],
         ];
     }
 

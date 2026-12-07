@@ -162,6 +162,7 @@ class ColumnSizeTest extends TestCase
         yield 'a string longer than a text' => ['string', 'max:16384', "longText('size')"];
         yield 'a string that holds a number' => ['string', 'numeric|max:500', "string('size')"];
         yield 'a string that holds a file' => ['string', 'file|max:20480', "string('size')"];
+        yield 'a string that holds a document' => ['string', 'mimes:pdf|max:2048', "string('size')"];
         yield 'a text' => ['text', 'max:500', "text('size')"];
         yield 'the longest text' => ['text', 'max:16383', "text('size')"];
         yield 'longer than a text' => ['text', 'max:16384', "longText('size')"];

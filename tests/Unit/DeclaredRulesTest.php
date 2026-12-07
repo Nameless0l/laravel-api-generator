@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace nameless\CodeGenerator\Tests\Unit;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use nameless\CodeGenerator\EntitiesGenerator\RequestGenerator;
 use nameless\CodeGenerator\Tests\AssertsRules;
 use nameless\CodeGenerator\Tests\TestCase;
 use nameless\CodeGenerator\ValueObjects\DeclaredRule;
@@ -18,13 +21,16 @@ class DeclaredRulesTest extends TestCase
 {
     use AssertsRules;
 
+    private const TIME = 'regex:/^(?!2[4-9])[0-2]\d:[0-5]\d(:[0-5]\d)?$/';
+
     /**
      * @param  array<int, array<string, mixed>>  $accepted
      * @param  array<int, array<string, mixed>>  $refused
      */
     #[Test]
     #[DataProvider('fieldsWithRules')]
-    public function declared_rules_follow_the_rules_of_the_type(string $field, string $expected, array $accepted, array $refused): void
+    #[DataProvider('replacements')]
+    public function declared_rules_complete_or_replace_the_rules_of_the_type(string $field, string $expected, array $accepted, array $refused): void
     {
         $this->assertSame("'".strtok($field, ':')."' => '{$expected}',", $this->line($field));
         $this->assertVerdicts($field, $accepted, $refused);
@@ -36,6 +42,18 @@ class DeclaredRulesTest extends TestCase
     public static function fieldsWithRules(): array
     {
         return [
+            'no declared rule' => [
+                'title: string',
+                'required|string|max:255',
+                [['title' => str_repeat('a', 255)]],
+                [[], ['title' => null], ['title' => 12], ['title' => str_repeat('a', 256)]],
+            ],
+            'no declared rule on a nullable field' => [
+                'title: string nullable',
+                'nullable|string|max:255',
+                [[], ['title' => null], ['title' => 'a']],
+                [['title' => 12], ['title' => str_repeat('a', 256)]],
+            ],
             'a bound on an integer' => [
                 "views: { type: integer, default: 0, rules: 'min:0' }",
                 'required|integer|min:0',
@@ -90,69 +108,134 @@ class DeclaredRulesTest extends TestCase
                 [['kind' => 'guest'], ['kind' => 'guest', 'nickname' => null], ['kind' => 'vip', 'nickname' => 'Jo']],
                 [['kind' => 'vip'], ['kind' => 'guest', 'nickname' => 12]],
             ],
+            'a field left out in one case' => [
+                "vat_number: { type: string, nullable: true, rules: 'max:20|exclude_unless:kind,company|required' }",
+                'exclude_unless:kind,company|required|string|max:20',
+                [['kind' => 'person'], ['kind' => 'person', 'vat_number' => null], ['kind' => 'company', 'vat_number' => 'FR123']],
+                [['kind' => 'company'], ['kind' => 'company', 'vat_number' => null], ['kind' => 'company', 'vat_number' => str_repeat('1', 21)]],
+            ],
+            'a time between two others' => [
+                "opens_at: { type: time, rules: 'required|after_or_equal:08:00|before:18:00' }",
+                'required|'.self::TIME.'|after_or_equal:08:00|before:18:00',
+                [['opens_at' => '08:00'], ['opens_at' => '17:00'], ['opens_at' => '17:00:00']],
+                [[], ['opens_at' => '07:59:59'], ['opens_at' => '18:00'], ['opens_at' => '19:00:00']],
+            ],
+            'a time after the one of another field' => [
+                "closes_at: { type: time, rules: 'after:opens_at' }",
+                'required|'.self::TIME.'|after:opens_at',
+                [['opens_at' => '09:00', 'closes_at' => '18:00:00'], ['opens_at' => '09:00:00', 'closes_at' => '18:00']],
+                [['opens_at' => '09:00', 'closes_at' => '08:00:00'], ['opens_at' => '09:00:00', 'closes_at' => '09:00']],
+            ],
         ];
-    }
-
-    #[Test]
-    #[DataProvider('replacements')]
-    public function a_derived_rule_leaves_when_a_declared_one_takes_its_place(FieldDefinition $field, string $expected): void
-    {
-        $this->assertSame($expected, $field->getValidationRule());
     }
 
     /**
-     * @return iterable<string, array{FieldDefinition, string}>
+     * @return iterable<string, array{string, string, array<int, array<string, mixed>>, array<int, array<string, mixed>>}>
      */
     public static function replacements(): iterable
     {
-        $field = fn (string $type, string $rules, bool $nullable = false) => new FieldDefinition('value', $type, $nullable, validationRules: explode('|', $rules));
+        $field = fn (string $type, string $rules, string $options = '') => "value: { type: {$type}, rules: '{$rules}'{$options} }";
+        $values = fn (mixed ...$values) => array_map(fn (mixed $value) => ['value' => $value], array_values($values));
 
+        $text = ['value' => 'a'];
+        $empty = ['value' => ''];
+        $null = ['value' => null];
+        $number = ['value' => 123];
+        $vip = ['kind' => 'vip'];
         $presence = [
-            'required', 'nullable', 'sometimes', 'filled', 'present', 'present_if:kind,vip',
-            'required_if:kind,vip', 'required_if_accepted:kind', 'required_unless:kind,vip', 'required_with:kind', 'required_without_all:kind',
-            'missing', 'missing_with:kind', 'prohibited', 'prohibited_unless:kind,vip', 'exclude', 'exclude_if:kind,vip',
+            'required' => ['required|string', [$text], [[], $null, $empty, $number]],
+            'nullable' => ['string|nullable', [[], $null, $text], [$number]],
+            'sometimes' => ['string|sometimes', [[], $empty], [$null, $number]],
+            'filled' => ['string|filled', [[], $text], [$empty, $number]],
+            'present' => ['string|present', [$empty], [[], $number]],
+            'present_if:kind,vip' => ['string|present_if:kind,vip', [[], $vip + $empty], [$vip, $number]],
+            'required_if:kind,vip' => ['string|required_if:kind,vip', [[], $vip + $text], [$vip, $number]],
+            'required_if_accepted:kind' => ['string|required_if_accepted:kind', [[], $vip], [['kind' => 'yes'], $number]],
+            'required_unless:kind,vip' => ['string|required_unless:kind,vip', [$vip, $text], [[], $number]],
+            'required_with:kind' => ['string|required_with:kind', [[], $vip + $text], [$vip, $number]],
+            'required_without_all:kind' => ['string|required_without_all:kind', [$vip, $text], [[], $number]],
+            'missing' => ['string|missing', [[]], [$text]],
+            'missing_with:kind' => ['string|missing_with:kind', [[], $text], [$vip + $text, $number]],
+            'prohibited' => ['string|prohibited', [[], $empty], [$text, $null]],
+            'prohibited_unless:kind,vip' => ['string|prohibited_unless:kind,vip', [[], $vip + $text], [$text, $vip + $number]],
+            'exclude' => ['exclude|string', [[], $number], []],
+            'exclude_if:kind,vip' => ['exclude_if:kind,vip|string', [[], $vip + $number], [$number]],
+            'prohibits:kind' => ['required|string|prohibits:kind', [$text], [[], $vip + $text, $number]],
         ];
-        foreach ($presence as $rule) {
-            yield "required, {$rule}" => [$field('boolean', $rule), "boolean|{$rule}"];
+        foreach ($presence as $rule => [$expected, $accepted, $refused]) {
+            yield "required, {$rule}" => [$field('text', $rule), $expected, $accepted, $refused];
         }
-        yield 'required, prohibits' => [$field('boolean', 'prohibits:kind'), 'required|boolean|prohibits:kind'];
 
-        yield 'nullable, nullable' => [$field('boolean', 'nullable', nullable: true), 'boolean|nullable'];
-        yield 'nullable, required' => [$field('boolean', 'required', nullable: true), 'boolean|required'];
-        yield 'nullable, sometimes' => [$field('boolean', 'sometimes', nullable: true), 'nullable|boolean|sometimes'];
+        yield 'nullable, nullable' => [$field('text', 'nullable', ', nullable: true'), 'string|nullable', [[], $null, $text], [$number]];
+        yield 'nullable, required' => [$field('text', 'required', ', nullable: true'), 'required|string', [$text], [[], $null, $number]];
+        yield 'nullable, sometimes' => [$field('text', 'sometimes', ', nullable: true'), 'nullable|string|sometimes', [[], $null], [$number]];
 
-        foreach (['integer', 'numeric', 'decimal:0,2', 'boolean', 'array', 'list', 'file', 'image'] as $rule) {
-            yield "string, {$rule}" => [$field('string', $rule), "required|{$rule}"];
-            yield "text, {$rule}" => [$field('text', $rule), "required|{$rule}"];
+        $pdf = UploadedFile::fake()->create('cv.pdf', 300, 'application/pdf');
+        $gif = UploadedFile::fake()->createWithContent('dot.gif', (string) base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'));
+        $otherTypes = [
+            'integer' => [300, 'a'],
+            'numeric' => [300.5, 'a'],
+            'decimal:0,2' => [300.25, 300.255],
+            'boolean' => [true, 'a'],
+            'array' => [['a'], 'a'],
+            'list' => [['a'], ['key' => 'a']],
+            'contains:a' => [['a', 'b'], ['b']],
+            'doesnt_contain:a' => [['b'], ['a', 'b']],
+            'in_array_keys:city,zip' => [['zip' => '237'], ['name' => 'Jo']],
+            'required_array_keys:city' => [['city' => 'Douala'], ['zip' => '237']],
+            'file' => [$pdf, 'a'],
+            'image' => [$gif, $pdf],
+            'mimes:pdf' => [$pdf, $gif],
+            'mimetypes:application/pdf' => [$pdf, $gif],
+            'extensions:pdf' => [$pdf, $gif],
+            'dimensions:max_width=1' => [$gif, $pdf],
+        ];
+        foreach ($otherTypes as $rule => [$accepted, $refused]) {
+            yield "string, {$rule}" => [$field('string', $rule), "required|{$rule}", $values($accepted), [[], ...$values($refused)]];
+            yield "text, {$rule}" => [$field('text', $rule), "required|{$rule}", $values($accepted), [[], ...$values($refused)]];
         }
-        yield 'string, string' => [$field('string', 'string'), 'required|max:255|string'];
+        yield 'string, string' => [$field('string', 'string'), 'required|max:255|string', [$text], [[], $number, ...$values(str_repeat('a', 256))]];
 
-        foreach (['max:60', 'between:2,60', 'size:5'] as $rule) {
-            yield "length, {$rule}" => [$field('string', $rule), "required|string|{$rule}"];
-        }
-        yield 'length, min' => [$field('string', 'min:3'), 'required|string|max:255|min:3'];
+        $letters = fn (int ...$counts) => $values(...array_map(fn (int $count) => str_repeat('a', $count), $counts));
+        yield 'length, max' => [$field('string', 'max:60'), 'required|string|max:60', $letters(1, 60), [$number, ...$letters(61)]];
+        yield 'length, between' => [$field('string', 'between:2,300'), 'required|string|between:2,300', $letters(2, 300), [$number, ...$letters(1, 301)]];
+        yield 'length, size' => [$field('string', 'size:300'), 'required|string|size:300', $letters(300), $letters(299, 301)];
+        yield 'length, min' => [$field('string', 'min:3'), 'required|string|max:255|min:3', $letters(3, 255), [$number, ...$letters(2, 256)]];
 
-        yield 'integer' => [$field('integer', 'integer|min:1'), 'required|integer|min:1'];
-        yield 'integer, its short name' => [$field('bigint', 'int'), 'required|int'];
-        yield 'integer, numeric' => [$field('integer', 'numeric'), 'required|integer|numeric'];
-        yield 'boolean' => [$field('boolean', 'boolean|accepted'), 'required|boolean|accepted'];
-        yield 'uuid' => [$field('uuid', 'uuid:4'), 'required|uuid:4'];
-        yield 'numeric' => [$field('float', 'numeric|min:0'), 'required|numeric|min:0'];
+        yield 'integer' => [$field('integer', 'integer|min:1'), 'required|integer|min:1', $values(1, '2'), $values(0, 1.5, 'a')];
+        yield 'integer, its short name' => [$field('bigint', 'int'), 'required|int', $values(1), $values(1.5, 'a')];
+        yield 'integer, numeric' => [$field('integer', 'numeric'), 'required|integer|numeric', $values(1), $values(1.5, 'a')];
+        yield 'boolean' => [$field('boolean', 'boolean|accepted'), 'required|boolean|accepted', $values(true), $values(false, 'yes')];
+        yield 'uuid' => [$field('uuid', 'uuid:4'), 'required|uuid:4', $values('550e8400-e29b-41d4-a716-446655440000'), $values('6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'a')];
+        yield 'numeric' => [$field('float', 'numeric|min:0'), 'required|numeric|min:0', $values(0, 1.5), $values(-1, 'a')];
 
-        foreach (['array', 'json', 'string'] as $rule) {
-            yield "json, {$rule}" => [$field('json', $rule), "required|{$rule}"];
-        }
-        yield 'json, list' => [$field('json', 'list'), 'required|array|list'];
+        yield 'json, array' => [$field('json', 'array'), 'required|array', $values(['a' => 1]), $values('{"a":1}')];
+        yield 'json, json' => [$field('json', 'json'), 'required|json', $values('{"a":1}'), $values(['a' => 1], 'a')];
+        yield 'json, string' => [$field('json', 'string'), 'required|string', $values('{"a":1}'), $values(['a' => 1])];
+        yield 'json, list' => [$field('json', 'list'), 'required|array|list', $values(['a']), $values(['a' => 1], 'a')];
 
         foreach (['date', 'datetime', 'timestamp'] as $type) {
-            yield "{$type}, date" => [$field($type, 'date|after:today'), 'required|date|after:today'];
-            yield "{$type}, date_format" => [$field($type, 'date_format:Y-m-d'), 'required|date_format:Y-m-d'];
-            yield "{$type}, after" => [$field($type, 'after:today'), 'required|date|after:today'];
+            yield "{$type}, date" => [$field($type, 'date|after:2026-01-01'), 'required|date|after:2026-01-01', $values('2026-12-31'), $values('2025-12-31', 'a')];
+            yield "{$type}, date_format" => [$field($type, 'date_format:d/m/Y'), 'required|date_format:d/m/Y', $values('31/12/2026'), $values('2026-12-31')];
+            yield "{$type}, after" => [$field($type, 'after:2026-01-01'), 'required|date|after:2026-01-01', $values('2026-12-31'), $values('2025-12-31', 'a')];
         }
-        yield 'time, date_format' => [$field('time', 'date_format:H:i'), 'required|date_format:H:i'];
-        yield 'time, after' => [$field('time', 'after:08:00'), 'required|date_format:H:i,H:i:s|after:08:00'];
 
-        yield 'names as Laravel reads them' => [$field('string', ' Required | Max:20'), 'string|Required|Max:20'];
+        yield 'time' => [$field('time', ''), 'required|date_format:H:i,H:i:s', $values('00:00', '10:30', '23:59:59'), $values('9:30', '24:00', '10:60', 'noon')];
+        yield 'time, date_format' => [$field('time', 'date_format:H:i'), 'required|date_format:H:i', $values('10:30'), $values('10:30:00', '24:00')];
+        yield 'time, date_format and after' => [$field('time', 'date_format:H:i|after:08:00'), 'required|date_format:H:i|after:08:00', $values('10:30'), $values('08:00', '10:30:00')];
+        yield 'time, after' => [$field('time', 'after:08:00'), 'required|'.self::TIME.'|after:08:00', $values('08:01', '23:59:59'), $values('08:00:00', '9:30', '24:00', '10:60', 'noon')];
+        yield 'time, before_or_equal' => [$field('time', 'before_or_equal:18:00'), 'required|'.self::TIME.'|before_or_equal:18:00', $values('00:00', '18:00:00'), $values('18:00:01', '9:30')];
+        yield 'time, date_equals' => [$field('time', 'date_equals:10:30'), 'required|'.self::TIME.'|date_equals:10:30', $values('10:30', '10:30:00'), $values('10:30:01', '10:30 am')];
+
+        yield 'names as Laravel reads them' => [$field('string', ' Required | Max:20'), 'Required|string|Max:20', $letters(20), [[], $number, ...$letters(21)]];
+    }
+
+    #[Test]
+    public function an_empty_value_is_only_told_that_it_is_required(): void
+    {
+        $rules = $this->rules($this->entity("email: { type: string, rules: 'email|required' }"), false);
+
+        $this->assertSame(['The email field is required.'], Validator::make(['email' => null], $rules)->errors()->all());
     }
 
     #[Test]
@@ -179,10 +262,10 @@ class DeclaredRulesTest extends TestCase
     #[Test]
     public function the_rules_of_a_manifest_written_by_4_2_are_still_read(): void
     {
-        $rules = fn (array $rules) => FieldDefinition::fromArray(['name' => 'code', 'type' => 'string', 'validationRules' => $rules])->getValidationRule();
+        $rule = fn (array $rules) => RequestGenerator::fieldRule(FieldDefinition::fromArray(['name' => 'code', 'type' => 'string', 'validationRules' => $rules]), false, 'Voucher');
 
-        $this->assertSame('required|string|max:255', $rules(['']));
-        $this->assertSame('required|string|min:3|max:10', $rules(['min:3|max:10']));
+        $this->assertSame("'required|string|max:255'", $rule(['']));
+        $this->assertSame("'required|string|min:3|max:10'", $rule(['min:3|max:10']));
     }
 
     /**
@@ -206,6 +289,9 @@ class DeclaredRulesTest extends TestCase
             'an escaped delimiter' => ['not_regex:/^a\/|b$/ |max:3', ['not_regex:/^a\/|b$/', 'max:3']],
             'an escaped backslash' => ['regex:/^a\\\\/|max:3', ['regex:/^a\\\\/', 'max:3']],
             'brackets' => ['regex:{^(a|b)$}|max:3', ['regex:{^(a|b)$}', 'max:3']],
+            'nested brackets' => ['regex:{^(a{2}|b)$}|max:3', ['regex:{^(a{2}|b)$}', 'max:3']],
+            'nested brackets and a modifier' => ['regex:(^(a)|(b)$)i|max:3', ['regex:(^(a)|(b)$)i', 'max:3']],
+            'an escaped bracket' => ['regex:{^\{(a|b)$}|max:3', ['regex:{^\{(a|b)$}', 'max:3']],
             'a space, then a pattern with a comma' => ['min:1| Regex:/^a{1,3}$/|max:3', ['min:1', 'Regex:/^a{1,3}$/', 'max:3']],
             'two patterns' => ['regex:/a|b/|not_regex:/c|d/', ['regex:/a|b/', 'not_regex:/c|d/']],
             'a pattern that never closes' => ['regex:/^a|max:3', ['regex:/^a|max:3']],
@@ -242,6 +328,7 @@ class DeclaredRulesTest extends TestCase
             'a pattern between two rules' => ['min:1|regex:/^(a | b)$/i|max:3', "['required', 'string', 'min:1', 'regex:/^(a | b)$/i', 'max:3']", ['a ', ' B'], ['a', 'b']],
             'a pattern to avoid' => ['not_regex:/^a\/|b$/ |max:3', "['required', 'string', 'not_regex:/^a\/|b$/', 'max:3']", ['abc'], ['a/c', 'ab', 'abcd']],
             'brackets' => ['regex:{^(a|b)$}|max:3', "['required', 'string', 'regex:{^(a|b)$}', 'max:3']", ['a', 'b'], ['c', 'ab']],
+            'nested brackets' => ['regex:{^(a{2}|b)$}|max:3', "['required', 'string', 'regex:{^(a{2}|b)$}', 'max:3']", ['aa', 'b'], ['a', 'aab']],
         ];
     }
 
@@ -301,6 +388,7 @@ class DeclaredRulesTest extends TestCase
             [['path' => '\\share1']],
             [['path' => 'share1'], ['path' => '\\share']]
         );
+        $this->assertVerdicts("path: { type: string, rules: 'ends_with:\\' }", [['path' => 'C:\\data\\']], [['path' => 'C:\\data']]);
     }
 
     #[Test]
@@ -332,7 +420,7 @@ class DeclaredRulesTest extends TestCase
         $this->assertVerdicts($channel, [[], ['channel' => null], ['kind' => 'vip', 'channel' => 'web']], [['kind' => 'vip'], ['channel' => 'radio']]);
 
         $this->assertSame(
-            "'channel' => [Rule::enum(VoucherChannel::class), 'required'],",
+            "'channel' => ['required', Rule::enum(VoucherChannel::class)],",
             $this->line('channel: { enum: [web, shop], nullable: true, rules: required }')
         );
     }

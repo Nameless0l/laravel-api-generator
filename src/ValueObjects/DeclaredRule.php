@@ -45,11 +45,13 @@ final readonly class DeclaredRule
             return false;
         }
 
-        $pattern = $rule->parameters[0] ?? '';
-        $closing = preg_quote(strtr(substr($pattern, 0, 1), '([{<', ')]}>'), '/');
+        $pattern = (string) preg_replace('/\\\\./s', '', $rule->parameters[0] ?? '');
+        $opening = substr($pattern, 0, 1);
+        $closing = strtr($opening, '([{<', ')]}>');
 
-        // It closes with a delimiter that is not escaped, then its modifiers
-        return preg_match("/^.(?:[^\\\\]|\\\\.)*{$closing}[a-z]*$/is", $pattern) !== 1;
+        // It ends with its closing delimiter and its modifiers. Brackets may nest: {^a{2}$}
+        return preg_match('/^.+'.preg_quote($closing, '/').'[a-z]*$/is', $pattern) !== 1
+            || substr_count($pattern, $opening) > substr_count($pattern, $closing);
     }
 
     public static function parse(string $rule): self

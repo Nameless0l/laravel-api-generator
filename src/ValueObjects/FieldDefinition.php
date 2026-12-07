@@ -19,7 +19,16 @@ final readonly class FieldDefinition
 
     private const TYPE_ALIASES = ['int', 'bool', 'UUID'];
 
-    private const OTHER_TYPES = ['integer', 'numeric', 'decimal', 'boolean', 'array', 'list', 'file', 'image'];
+    private const OTHER_TYPES = [
+        'integer', 'numeric', 'decimal', 'boolean',
+        'array', 'list', 'contains', 'doesnt_contain', 'in_array_keys', 'required_array_keys',
+        'file', 'image', 'mimes', 'mimetypes', 'extensions', 'dimensions',
+    ];
+
+    /**
+     * Laravel compares two times with the first format of date_format only.
+     */
+    private const COMPARED_TIME = 'regex:/^(?!2[4-9])[0-2]\d:[0-5]\d(:[0-5]\d)?$/';
 
     /**
      * All the strings of a table share 65535 bytes on MySQL.
@@ -56,6 +65,7 @@ final readonly class FieldDefinition
         'array' => ['array', 'json', 'string'],
         'date' => ['date', 'date_format'],
         'date_format:H:i,H:i:s' => ['date_format'],
+        self::COMPARED_TIME => ['date_format'],
     ];
 
     /** @var array<int, string> */
@@ -237,11 +247,6 @@ final readonly class FieldDefinition
         };
     }
 
-    public function getValidationRule(): string
-    {
-        return implode('|', [...$this->getDerivedRules(), ...$this->validationRules]);
-    }
-
     /**
      * What the type asks for, less what the declared rules already settle.
      * Rule::unique() and Rule::enum() need a table or a class, so
@@ -259,7 +264,7 @@ final readonly class FieldDefinition
             'float', 'decimal' => ['numeric'],
             'json' => ['array'],
             'date', 'datetime', 'timestamp' => ['date'],
-            'time' => ['date_format:H:i,H:i:s'],
+            'time' => [$this->declares(['after*', 'before*', 'date_equals']) ? self::COMPARED_TIME : 'date_format:H:i,H:i:s'],
             default => ['string'],
         };
 
