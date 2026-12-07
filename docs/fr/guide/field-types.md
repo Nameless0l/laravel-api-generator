@@ -15,7 +15,8 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `integer` / `int` | `INTEGER` | `int` | `integer` |
 | `bigint` | `BIGINTEGER` | `int` | `integer` |
 | `boolean` / `bool` | `BOOLEAN` | `bool` | `boolean` |
-| `float` / `decimal` | `DECIMAL(8,2)` | `float` | `numeric` |
+| `float` | `DOUBLE` | `float` | `numeric` |
+| `decimal` | `DECIMAL(8,2)` | `float` | `numeric\|between:-999999.99,999999.99` |
 | `json` | `JSON` | `array` | `array` |
 | `date` | `DATE` | `DateTimeInterface` | `date` |
 | `time` | `TIME` | `string` | `date_format:H:i,H:i:s` |
@@ -25,6 +26,22 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `enum(a,b,...)` | `ENUM('a','b')` | backed enum + cast | `Rule::enum()` |
 
 Chaque type se propage dans toute la pile : colonne de migration, règles de validation, cast du modèle, valeur de factory, type de propriété du DTO et `@property` du PHPDoc.
+
+## Taille des colonnes
+
+Dans un fichier de schéma, les [règles](/fr/guide/schema-files#regles-de-validation) d'un champ dimensionnent aussi sa colonne, pour que la base puisse contenir ce que la request accepte :
+
+| Dans le schéma | Colonne |
+|----------------|---------|
+| `address: { type: string, rules: 'max:500' }` | `string('address', 500)` |
+| `budget: { type: decimal, rules: 'min:0\|max:100000000' }` | `decimal('budget', 11, 2)` |
+| `rate: { type: decimal, rules: 'decimal:0,4' }` | `decimal('rate', 10, 4)`, avec le cast `decimal:4` |
+| `total: { type: integer, rules: 'max:5000000000' }` | `bigInteger('total')` |
+
+- **`string`** : la longueur de `max`, `between` ou `size`, 255 au minimum. Au-delà de 16383 caractères, la colonne est un `text`. Sur MySQL, les chaînes d'une table se partagent environ 16000 caractères, donc prenez le type `text` pour les longues, et l'index d'une chaîne `unique` s'arrête à 768.
+- **`decimal`** : 6 chiffres avant la virgule et 2 après, davantage quand les bornes (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), la valeur par défaut, `multiple_of` ou `decimal:a,b` en demandent plus. Un côté que les règles laissent ouvert est borné par la colonne : `rules: 'min:0'` donne `min:0|max:999999.99`, et une valeur plus grande reçoit un 422.
+- **`integer`** : un `bigInteger` quand les bornes ou la valeur par défaut ne tiennent pas sur 32 bits. Aucune borne n'est ajoutée, donc prenez `bigint` pour les nombres au-delà de 2147483647.
+- **`float`** : un `double`, sans bornes. Il convient aux coordonnées et aux mesures, et `decimal` convient aux montants.
 
 ## Champs enum natifs
 
@@ -132,7 +149,7 @@ En ligne de commande, ajoutez `:nullable` ou `:unique` à un champ :
 php artisan make:fullapi Product --fields="sku:string:unique,description:text:nullable"
 ```
 
-Pour les valeurs par défaut et les règles personnalisées, utilisez l'[assistant interactif](/fr/guide/generating#assistant-interactif) ou un [fichier de schéma](/fr/guide/schema-files), qui accepte un raccourci ou un mapping :
+Pour les valeurs par défaut, utilisez l'[assistant interactif](/fr/guide/generating#assistant-interactif) ou un [fichier de schéma](/fr/guide/schema-files), qui accepte un raccourci ou un mapping et prend vos propres [règles de validation](/fr/guide/schema-files#regles-de-validation) :
 
 ```yaml
 fields:

@@ -10,6 +10,14 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### À paraître
+
+- `rules` s'ajoute aux règles du type au lieu de les remplacer : `rules: 'min:0'` sur un entier valide `required|integer|min:0`. Voir [Règles de validation](/fr/guide/schema-files#regles-de-validation).
+- Un parent peut être facultatif : déclarez sa clé étrangère comme un champ nullable, `customer_id: bigint nullable`, à côté de la relation. `--from-database` et `--openapi` le lisent dans la colonne ou dans la spec. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
+- Les colonnes suivent les règles : `max:500` donne un `VARCHAR(500)`, et un `decimal` est dimensionné et borné, donc un prix trop grand pour sa colonne répond 422 au lieu de 500. Les colonnes `float` sont des `DOUBLE`. Voir [Taille des colonnes](/fr/guide/field-types#taille-des-colonnes).
+- Corrigé : un `hasOne` déclaré avec le `belongsTo` de son enfant n'ajoute plus de `hasMany`.
+- Régénérer une entité écrite par la 4.2 ou une version antérieure rend ses requests plus strictes et laisse sa table telle quelle. Voir [Après la 4.2](/fr/guide/upgrading#apres-la-4-2).
+
 ### 4.2.0 - 11 novembre 2026
 
 - `--mcp` écrit des outils MCP et un serveur pour l'API générée : Claude Code, Cursor ou Copilot peuvent lister, lire, créer, modifier et supprimer des enregistrements en passant par les mêmes services, règles de validation et policies que les endpoints REST. Voir [Outils MCP pour votre API](/fr/guide/mcp-tools).

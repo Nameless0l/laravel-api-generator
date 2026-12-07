@@ -15,7 +15,8 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `integer` / `int` | `INTEGER` | `int` | `integer` |
 | `bigint` | `BIGINTEGER` | `int` | `integer` |
 | `boolean` / `bool` | `BOOLEAN` | `bool` | `boolean` |
-| `float` / `decimal` | `DECIMAL(8,2)` | `float` | `numeric` |
+| `float` | `DOUBLE` | `float` | `numeric` |
+| `decimal` | `DECIMAL(8,2)` | `float` | `numeric\|between:-999999.99,999999.99` |
 | `json` | `JSON` | `array` | `array` |
 | `date` | `DATE` | `DateTimeInterface` | `date` |
 | `time` | `TIME` | `string` | `date_format:H:i,H:i:s` |
@@ -25,6 +26,22 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 | `enum(a,b,...)` | `ENUM('a','b')` | backed enum + cast | `Rule::enum()` |
 
 Every type flows through the whole stack: migration column, validation rules, model cast, factory value, DTO property type and PHPDoc `@property`.
+
+## Column sizes
+
+In a schema file, the [rules](/guide/schema-files#validation-rules) of a field also size its column, so the database can hold what the request accepts:
+
+| In the schema | Column |
+|---------------|--------|
+| `address: { type: string, rules: 'max:500' }` | `string('address', 500)` |
+| `budget: { type: decimal, rules: 'min:0\|max:100000000' }` | `decimal('budget', 11, 2)` |
+| `rate: { type: decimal, rules: 'decimal:0,4' }` | `decimal('rate', 10, 4)`, with the `decimal:4` cast |
+| `total: { type: integer, rules: 'max:5000000000' }` | `bigInteger('total')` |
+
+- **`string`**: the length of `max`, `between` or `size`, 255 at least. Above 16383 characters, the column is a `text`. On MySQL, the strings of a table share about 16000 characters, so use the `text` type for long ones, and the index of a `unique` string stops at 768.
+- **`decimal`**: 6 digits before the point and 2 after it, more when the bounds (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), the default, `multiple_of` or `decimal:a,b` need them. A side the rules leave open is bounded by the column: `rules: 'min:0'` gives `min:0|max:999999.99`, and a larger value answers 422.
+- **`integer`**: a `bigInteger` when the bounds or the default do not fit in 32 bits. No bound is added, so use `bigint` for numbers above 2147483647.
+- **`float`**: a `double`, without bounds. It suits coordinates and measurements, and `decimal` suits amounts.
 
 ## Native enum fields
 
@@ -132,7 +149,7 @@ On the command line, append `:nullable` or `:unique` to a field:
 php artisan make:fullapi Product --fields="sku:string:unique,description:text:nullable"
 ```
 
-For defaults and custom rules, use the [interactive wizard](/guide/generating#interactive-wizard) or a [schema file](/guide/schema-files), which accepts a shorthand or a mapping:
+For defaults, use the [interactive wizard](/guide/generating#interactive-wizard) or a [schema file](/guide/schema-files), which accepts a shorthand or a mapping and takes your own [validation rules](/guide/schema-files#validation-rules):
 
 ```yaml
 fields:

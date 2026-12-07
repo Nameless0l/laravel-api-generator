@@ -5,6 +5,21 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Regenerating an entity written by 4.2 or earlier makes its requests stricter and leaves its table as it is: see [After 4.2](https://nameless0l.github.io/laravel-api-generator/guide/upgrading#after-4-2).
+
+### Added
+- Stubs: `test.feature` and `test.feature.pest` have an optional `{{requiredFieldsTest}}` placeholder for the test that posts an empty payload and expects a 422. It stays empty when the entity requires nothing.
+
+### Fixed
+- **Declared `rules` add to the rules of the type.** They replaced them: `views: { type: integer, default: 0, rules: 'min:0' }` validated `min:0` alone, so a missing value or a word passed. It now gives `required|integer|min:0`. A rule of the type gives way to a declared one that settles the same thing: `max:120` replaces `max:255`, `nullable` or `required_if` replaces `required`, `numeric` replaces `string|max:255` and `date_format` replaces `date`. Enum fields keep their declared rules after `Rule::enum()` instead of losing them, and each item of a YAML list is one rule, which may contain a `|` or a quote (`rules: ['regex:/^(FR|CM)$/']`). Both requests and the MCP tools follow.
+- **A nullable field named like a foreign key makes the parent optional.** `customer_id: bigint nullable` next to `customer: belongsTo Customer` created the column twice, and the migration failed. The relation now writes it once, as `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. The requests and the MCP tools accept a missing value or `null`, the PHPDoc says `Customer|null`, and the factory leaves the key `null`. A parent with a custom key (`branch_uuid`) and a tree (`parent_id` with `parent: belongsTo Category`) work the same way. Only `nullable` is read from the field: a `foreign_key_field` warning says when `unique`, a default or rules were left out, and a foreign key that is also the primary key is refused.
+- `--from-database` makes a relation optional when its column is nullable, and `--openapi` when the id property is nullable or absent from `required`. Both always required the parent.
+- **Columns are sized for the values their rules accept.** A string with `max:500` kept a column of 255 characters, and a price of 1500000 passed the validation: both ended in a 500 on MySQL and PostgreSQL. `max:500` now gives `string('address', 500)`, or a `text` above 16383 characters. The bounds of a decimal size its column (`min:0|max:100000000` gives `decimal('budget', 11, 2)`), `decimal:0,4` gives four places to the column and to the cast, and a side left open is bounded by the column: `price: decimal` validates `required|numeric|between:-999999.99,999999.99`. An integer whose bounds or default do not fit in 32 bits becomes a `bigInteger`. `--add-fields` does the same.
+- `float` columns are `double` instead of `decimal(8, 2)`, which rounded a latitude to two places and failed above 999999.99.
+- A `hasOne` declared along with the `belongsTo` of its child no longer adds a `hasMany` to the parent.
+
 ## [4.2.0] - 2026-11-11
 
 ### Added

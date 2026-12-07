@@ -55,6 +55,52 @@ fields:
 
 `unique`, `nullable` et `default=` décorent le raccourci, et `primary` promeut le champ en [clé primaire personnalisée](/fr/guide/field-types).
 
+## Règles de validation
+
+`rules` s'ajoute aux [règles du type](/fr/guide/field-types#types-supportes). Écrivez une chaîne séparée par des `|`, ou une liste avec une règle par élément :
+
+| Dans le schéma | Dans la request de création |
+|----------------|-----------------------------|
+| `views: { type: integer, default: 0, rules: 'min:0' }` | `required\|integer\|min:0` |
+| `email: { type: string, rules: email }` | `required\|string\|max:255\|email` |
+| `title: { type: string, rules: 'max:120' }` | `required\|string\|max:120` |
+| `phone: { type: string, rules: 'numeric\|digits:9' }` | `required\|numeric\|digits:9` |
+| `nickname: { type: string, nullable: true, rules: 'required_if:kind,vip' }` | `nullable\|string\|max:255\|required_if:kind,vip` |
+
+Une règle du type s'efface devant la vôtre quand les deux règlent la même chose :
+
+- `max`, `between` et `size` remplacent `max:255` ;
+- une règle d'un autre type, comme `numeric`, `boolean` ou `file`, remplace `string` et `max:255` ;
+- `date_format` remplace `date` ;
+- `nullable`, `sometimes`, `filled`, `present` et les règles conditionnelles (`required_if`, `prohibited_unless`, `exclude_if`...) remplacent `required`. La colonne reste `NOT NULL` : rendez aussi le champ nullable, ou donnez-lui une valeur par défaut, quand il peut être absent.
+
+Sur un champ enum, vos règles suivent `Rule::enum()`. Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
+
+Une chaîne est coupée à chaque `|`, donc une règle qui en contient un s'écrit dans une liste :
+
+```yaml
+country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
+```
+
+La longueur et les bornes que vous déclarez [dimensionnent aussi la colonne](/fr/guide/field-types#taille-des-colonnes).
+
+## Parents facultatifs
+
+Un `belongsTo` est obligatoire par défaut. Pour le rendre facultatif, déclarez sa clé étrangère comme un champ nullable à côté de la relation :
+
+```yaml
+Invoice:
+  fields:
+    number: string
+    customer_id: bigint nullable
+  relations:
+    customer: belongsTo Customer
+```
+
+La relation écrit toujours la colonne, sous la forme `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. L'API accepte alors une facture sans `customer_id` ou avec `null`, et supprimer un client conserve ses factures. Un arbre fonctionne de la même façon, avec `parent_id: bigint nullable` et `parent: belongsTo Category`.
+
+Le champ porte le nom de la clé étrangère : celui de la relation suivi de `_id`, ou de la clé du parent quand elle est [personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), comme `branch_uuid`. Seul `nullable` en est retenu. Quand le champ a aussi `unique`, une valeur par défaut ou des règles, un avertissement `foreign_key_field` indique qu'ils ont été écartés.
+
 ## Options
 
 Les options peuvent être globales (sous `options:`) ou par entité :

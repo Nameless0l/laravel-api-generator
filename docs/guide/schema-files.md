@@ -55,6 +55,52 @@ fields:
 
 `unique`, `nullable` and `default=` decorate the shorthand, and `primary` promotes the field to [custom primary key](/guide/field-types).
 
+## Validation rules
+
+`rules` adds to the [rules of the type](/guide/field-types#supported-types). Write a string separated by `|`, or a list with one rule per item:
+
+| In the schema | In the store request |
+|---------------|----------------------|
+| `views: { type: integer, default: 0, rules: 'min:0' }` | `required\|integer\|min:0` |
+| `email: { type: string, rules: email }` | `required\|string\|max:255\|email` |
+| `title: { type: string, rules: 'max:120' }` | `required\|string\|max:120` |
+| `phone: { type: string, rules: 'numeric\|digits:9' }` | `required\|numeric\|digits:9` |
+| `nickname: { type: string, nullable: true, rules: 'required_if:kind,vip' }` | `nullable\|string\|max:255\|required_if:kind,vip` |
+
+A rule of the type gives way to yours when both settle the same thing:
+
+- `max`, `between` and `size` replace `max:255`;
+- a rule for another type, such as `numeric`, `boolean` or `file`, replaces `string` and `max:255`;
+- `date_format` replaces `date`;
+- `nullable`, `sometimes`, `filled`, `present` and the conditional rules (`required_if`, `prohibited_unless`, `exclude_if`...) replace `required`. The column stays `NOT NULL`: also make the field nullable, or give it a default, when it may be absent.
+
+On an enum field, your rules follow `Rule::enum()`. On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value. The update request puts `sometimes` in front, as it does for every field.
+
+A string is cut at every `|`, so a rule that contains one goes in a list:
+
+```yaml
+country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
+```
+
+The length and the bounds you declare also [size the column](/guide/field-types#column-sizes).
+
+## Optional parents
+
+A `belongsTo` is required by default. To make it optional, declare its foreign key as a nullable field next to the relation:
+
+```yaml
+Invoice:
+  fields:
+    number: string
+    customer_id: bigint nullable
+  relations:
+    customer: belongsTo Customer
+```
+
+The relation still writes the column, as `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. The API then accepts an invoice without `customer_id` or with `null`, and deleting a customer keeps its invoices. A tree works the same way, with `parent_id: bigint nullable` and `parent: belongsTo Category`.
+
+The field takes the name of the foreign key: the relation followed by `_id`, or by the key of the parent when it is a [custom one](/guide/field-types#custom-primary-keys), such as `branch_uuid`. Only `nullable` is read from it. When it also has `unique`, a default or rules, a `foreign_key_field` warning says that they were left out.
+
 ## Options
 
 Options can be global (under `options:`) or per entity:

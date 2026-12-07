@@ -37,7 +37,7 @@ Each object schema of `components.schemas` (or `definitions` in Swagger 2.0) bec
 | `default` | the column default |
 | `author: { $ref: User }` | `author` relation (`belongsTo`) and its `author_id` column |
 | `posts: { type: array, items: { $ref: Post } }` | `hasMany`, or `belongsToMany` when both schemas list each other |
-| `post_id` or `postId` next to a `Post` schema | a `belongsTo` relation instead of a plain integer |
+| `post_id` or `postId` next to a `Post` schema | a `belongsTo` relation instead of a plain integer, optional when the property is nullable or absent from `required` |
 | `deleted_at` or `deletedAt` | soft deletes |
 | `id` of type `string` | a custom primary key (`uuid` with the `uuid` format) |
 

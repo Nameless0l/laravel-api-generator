@@ -33,6 +33,8 @@ Schema files use the Eloquent method names directly:
 
 Entities are generated **parents-first** so migrations run in foreign-key-safe order, and pivot migrations are created automatically for every `belongsToMany`.
 
+A `belongsTo` is required, and its foreign key cascades: deleting the parent deletes its children. To make it optional, declare that foreign key as a nullable field. See [Optional parents](/guide/schema-files#optional-parents).
+
 ## Polymorphic relations
 
 Schema files support `morphTo`, `morphOne` and `morphMany`:

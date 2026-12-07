@@ -191,7 +191,7 @@ php artisan make:fullapi --from-database --with-migrations
 What the introspection detects:
 
 - **Columns** with their types and nullability, mapped to validation rules, casts, factories, and DTO types.
-- **Foreign keys** (real constraints, plus the `<table>_id` naming convention) become `belongsTo` relations, with the inverse `hasMany` on the parent model.
+- **Foreign keys** (real constraints, plus the `<table>_id` naming convention) become `belongsTo` relations, optional when the column is nullable, with the inverse `hasMany` on the parent model.
 - **Pivot tables** (two foreign keys, nothing else) become `belongsToMany` on both models instead of a useless `PostTag` entity.
 - **`deleted_at`** columns enable soft deletes (trait, restore/force-delete endpoints).
 
@@ -233,6 +233,8 @@ php artisan make:fullapi
 
 Fields accept a shorthand (`string nullable unique default=x`) or a mapping (`{ type, nullable, unique, default, rules }`). Relations use the Eloquent vocabulary: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`. Entities are generated parents-first so migrations run in foreign-key-safe order, and pivot migrations are created automatically for every `belongsToMany`.
 
+`rules` adds to the rules of the type and sizes the column: `address: { type: string, rules: 'max:500' }` validates `required|string|max:500` and writes `string('address', 500)`. To make a parent optional, declare its foreign key as a nullable field next to the relation: `category_id: bigint nullable` with `category: belongsTo Category`. See [YAML & JSON Schemas](https://nameless0l.github.io/laravel-api-generator/guide/schema-files#validation-rules).
+
 ### Generate from a Mermaid diagram (`--mermaid=`)
 
 Sketch your data model as a Mermaid diagram -- or ask your favorite AI to produce one -- and generate the API from it ([full example](examples/blog.mmd)):
@@ -267,7 +269,7 @@ php artisan make:fullapi --openapi=openapi.yaml --dry-run
 php artisan make:fullapi --openapi=openapi.yaml
 ```
 
-References become `belongsTo`, lists of references `hasMany` (or `belongsToMany` when both sides list each other), `postId` next to a `Post` schema a relation, string enums PHP enums, `deletedAt` soft deletes, and optional properties nullable columns. Error, pagination and payload schemas such as `NewPet` or `CreatePetRequest` are skipped, each with a warning. See [OpenAPI Specs](https://nameless0l.github.io/laravel-api-generator/guide/openapi).
+References become `belongsTo`, lists of references `hasMany` (or `belongsToMany` when both sides list each other), `postId` next to a `Post` schema a relation, string enums PHP enums, `deletedAt` soft deletes, and optional properties nullable columns, foreign keys included. Error, pagination and payload schemas such as `NewPet` or `CreatePetRequest` are skipped, each with a warning. See [OpenAPI Specs](https://nameless0l.github.io/laravel-api-generator/guide/openapi).
 
 ### Spatie QueryBuilder integration (`--query-builder`)
 
@@ -468,8 +470,9 @@ php artisan api-generator:mcp
 | `integer` / `int` | `INTEGER` | `int` | `integer` |
 | `bigint` | `BIGINTEGER` | `int` | `integer` |
 | `boolean` / `bool` | `BOOLEAN` | `bool` | `boolean` |
-| `float` / `decimal` | `DECIMAL(8,2)` | `float` | `numeric` |
-| `json` | `JSON` | `array` | `json` |
+| `float` | `DOUBLE` | `float` | `numeric` |
+| `decimal` | `DECIMAL(8,2)` | `float` | `numeric\|between:-999999.99,999999.99` |
+| `json` | `JSON` | `array` | `array` |
 | `date` | `DATE` | `DateTimeInterface` | `date` |
 | `time` | `TIME` | `string` | `date_format:H:i,H:i:s` |
 | `datetime` | `DATETIME` | `DateTimeInterface` | `date` |
