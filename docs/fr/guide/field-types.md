@@ -41,8 +41,8 @@ Dans un fichier de schéma, les [règles](/fr/guide/schema-files#regles-de-valid
 
 - **`string`** : la longueur de `max`, `between` ou `size`, 255 au minimum. Au-delà de 1000 caractères, la colonne est un `text`, et au-delà de 16383 un `longText`. Une chaîne `unique` s'arrête à 768 caractères, le maximum que MySQL peut indexer, et une chaîne `primary` à 255, comme les clés étrangères qui la visent. Une chaîne avec une valeur par défaut s'arrête à 1000, car MySQL refuse une valeur par défaut littérale sur un `text`. Les requests reçoivent le même `max` quand les règles permettent plus.
 - **`text`** : un `longText` quand les règles permettent plus de 16383 caractères.
-- **`decimal`** : 6 chiffres avant la virgule et 2 après, davantage quand les bornes (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), la valeur par défaut, `multiple_of` ou `decimal:a,b` en demandent plus. Un côté que les règles laissent ouvert est borné par la colonne : `rules: 'min:0'` donne `min:0|max:999999.99`, et une valeur plus grande reçoit un 422.
-- **`integer`** : un `bigInteger` quand les bornes, `digits`, `digits_between` ou la valeur par défaut ne tiennent pas sur 32 bits. Aucune borne n'est ajoutée, donc prenez `bigint` pour les nombres au-delà de 2147483647.
+- **`decimal`** : 6 chiffres avant la virgule et 2 après, davantage quand les bornes (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), le nombre de chiffres (`digits`, `digits_between`, `max_digits`), la valeur par défaut, `multiple_of` ou `decimal:a,b` en demandent plus. Un côté que les règles laissent ouvert est borné par la colonne : `rules: 'min:0'` donne `min:0|max:999999.99`, et une valeur plus grande reçoit un 422.
+- **`integer`** : un `bigInteger` quand ces bornes, ce nombre de chiffres ou la valeur par défaut ne tiennent pas sur 32 bits. Aucune borne n'est ajoutée, donc prenez `bigint` pour les nombres au-delà de 2147483647.
 - **`float`** : un `double`, sans bornes. Il convient aux coordonnées et aux mesures, et `decimal` convient aux montants.
 
 ## Champs enum natifs

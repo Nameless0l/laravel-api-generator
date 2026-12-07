@@ -41,8 +41,8 @@ In a schema file, the [rules](/guide/schema-files#validation-rules) of a field a
 
 - **`string`**: the length of `max`, `between` or `size`, 255 at least. Above 1000 characters the column is a `text`, and above 16383 a `longText`. A `unique` string stops at 768 characters, the most MySQL can index, and a `primary` one at 255, like the foreign keys toward it. A string with a default stops at 1000, because MySQL refuses a literal default on a `text`. The requests get the same `max` when the rules allow more.
 - **`text`**: a `longText` when the rules allow more than 16383 characters.
-- **`decimal`**: 6 digits before the point and 2 after it, more when the bounds (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), the default, `multiple_of` or `decimal:a,b` need them. A side the rules leave open is bounded by the column: `rules: 'min:0'` gives `min:0|max:999999.99`, and a larger value answers 422.
-- **`integer`**: a `bigInteger` when the bounds, `digits`, `digits_between` or the default do not fit in 32 bits. No bound is added, so use `bigint` for numbers above 2147483647.
+- **`decimal`**: 6 digits before the point and 2 after it, more when the bounds (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), the number of digits (`digits`, `digits_between`, `max_digits`), the default, `multiple_of` or `decimal:a,b` need them. A side the rules leave open is bounded by the column: `rules: 'min:0'` gives `min:0|max:999999.99`, and a larger value answers 422.
+- **`integer`**: a `bigInteger` when these bounds, this number of digits or the default do not fit in 32 bits. No bound is added, so use `bigint` for numbers above 2147483647.
 - **`float`**: a `double`, without bounds. It suits coordinates and measurements, and `decimal` suits amounts.
 
 ## Native enum fields

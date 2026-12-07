@@ -18,6 +18,8 @@ final readonly class ColumnSize
 
     private const LOWER_BOUNDS = ['min' => 0, 'between' => 0, 'size' => 0, 'gt' => 0, 'gte' => 0];
 
+    private const DIGITS = ['digits' => 0, 'digits_between' => 1, 'max_digits' => 0];
+
     /** @var array<int, DeclaredRule> */
     private array $rules;
 
@@ -52,8 +54,8 @@ final readonly class ColumnSize
 
     public function fitsInteger(): bool
     {
-        $digits = $this->arguments(['digits' => 0, 'digits_between' => 1]);
-        $upperBounds = [...$this->arguments(self::UPPER_BOUNDS), ...array_map(fn (string $count) => 10 ** (int) $count - 1, $digits)];
+        $digits = array_map(fn (string $count) => 10 ** (int) $count - 1, $this->arguments(self::DIGITS));
+        $upperBounds = [...$this->arguments(self::UPPER_BOUNDS), ...$digits];
 
         foreach ([$this->lowerBound(), min($upperBounds ?: [null]), $this->default] as $number) {
             if (is_numeric($number) && ((float) $number < -2147483648 || (float) $number > 2147483647)) {
@@ -68,8 +70,9 @@ final readonly class ColumnSize
     {
         $numbers = array_filter([$this->lowerBound(), $this->upperBound(), $this->default], is_numeric(...));
         $needed = array_map(fn (string $number) => self::digits($number)[0], $numbers);
+        $allowed = array_map('intval', $this->arguments(self::DIGITS));
 
-        return min(35, max([6, ...$needed]));
+        return min(35, max([6, ...$needed, ...$allowed]));
     }
 
     public function digitsAfterPoint(): int

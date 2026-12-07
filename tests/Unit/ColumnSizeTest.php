@@ -98,6 +98,13 @@ class ColumnSizeTest extends TestCase
                 ['0.1234', '999999.9999'],
                 ['0.12345', '1000000'],
             ],
+            'a decimal of eight digits' => [
+                "amount: { type: decimal, rules: 'digits:8' }",
+                "decimal('amount', 10, 2)",
+                'required|numeric|digits:8|between:-99999999.99,99999999.99',
+                [12345678, '99999999'],
+                [1234567, 123456789, '123456.78'],
+            ],
             'a float' => [
                 'latitude: float',
                 "double('latitude')",
@@ -171,6 +178,11 @@ class ColumnSizeTest extends TestCase
         yield 'the name of another field' => ['decimal', 'lt:budget1000000', "decimal('size')"];
         yield 'the tightest bounds' => ['decimal', 'max:500|max:1000000|min:-1000000|gt:0', "decimal('size')"];
         yield 'a bound with an exponent' => ['decimal', 'max:1e6', "decimal('size', 9, 2)"];
+        yield 'digits that fit a decimal' => ['decimal', 'digits:6', "decimal('size')"];
+        yield 'the digits of a decimal' => ['decimal', 'digits:8', "decimal('size', 10, 2)"];
+        yield 'a range of digits of a decimal' => ['decimal', 'digits_between:1,9', "decimal('size', 11, 2)"];
+        yield 'the most digits of a decimal' => ['decimal', 'max_digits:7', "decimal('size', 9, 2)"];
+        yield 'more digits than a decimal holds' => ['decimal', 'digits:40', "decimal('size', 37, 2)"];
         yield 'a large default' => ['decimal', 'min:0', "decimal('size', 9, 2)->default('2500000')", '2500000'];
         yield 'the largest decimal' => ['decimal', 'decimal:0,40|max:1'.str_repeat('0', 40), "decimal('size', 65, 30)"];
 
@@ -187,6 +199,8 @@ class ColumnSizeTest extends TestCase
         yield 'digits' => ['integer', 'digits:10', "bigInteger('size')"];
         yield 'a range of digits that fits' => ['integer', 'digits_between:1,9', "integer('size')"];
         yield 'a range of digits' => ['integer', 'digits_between:1,10', "bigInteger('size')"];
+        yield 'the most digits that fit' => ['integer', 'max_digits:9', "integer('size')"];
+        yield 'the most digits' => ['integer', 'max_digits:10', "bigInteger('size')"];
         yield 'the tightest of the digits and the bound' => ['integer', 'digits_between:1,12|max:100', "integer('size')"];
         yield 'a default above the largest integer' => ['integer', 'min:0', "bigInteger('size')->default('3000000000')", '3000000000'];
         yield 'a bigint' => ['bigint', 'max:10', "bigInteger('size')"];

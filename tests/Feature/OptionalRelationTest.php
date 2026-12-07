@@ -57,7 +57,7 @@ class OptionalRelationTest extends GeneratorTestCase
         File::delete([app_path('Http/Controllers/Controller.php'), $this->schemaPath(), base_path('class_data.json')]);
         File::put(base_path('routes/api.php'), $this->routes);
         File::put(database_path('seeders/DatabaseSeeder.php'), $this->seeder);
-        File::delete(File::glob(database_path('migrations/*_to_invoices_table.php')));
+        File::delete([...File::glob(database_path('migrations/*_to_invoices_table.php')), ...File::glob(database_path('migrations/*_to_remarks_table.php'))]);
 
         parent::tearDown();
     }
@@ -306,6 +306,31 @@ class OptionalRelationTest extends GeneratorTestCase
         $this->assertSame([], File::glob(database_path('migrations/*_to_invoices_table.php')));
         $this->assertSame($model, $this->read('app/Models/Invoice.php'));
         $this->assertEquals($recorded, Manifest::load(base_path())->definition('Invoice'));
+    }
+
+    #[Test]
+    public function the_columns_of_a_morph_to_are_not_added_again(): void
+    {
+        $this->generate(<<<'YAML'
+        entities:
+          Remark:
+            fields:
+              body: text
+            relations:
+              remarkable: morphTo
+        YAML);
+
+        Artisan::call('make:fullapi', ['name' => 'Remark', '--add-fields' => 'remarkable_id:bigint,remarkable_type:string,note:text:nullable']);
+        $this->migrate('remarks');
+        $added = File::glob(database_path('migrations/*_to_remarks_table.php'));
+        $this->assertCount(1, $added);
+        (require $added[0])->up();
+
+        $this->assertEqualsCanonicalizing(['id', 'body', 'created_at', 'updated_at', 'remarkable_type', 'remarkable_id', 'note'], Schema::getColumnListing('remarks'));
+        $this->assertSame(['body', 'note'], Manifest::load(base_path())->definition('Remark')?->fields->pluck('name')->all());
+
+        Artisan::call('make:fullapi', ['name' => 'Remark', '--add-fields' => 'remarkable_id:bigint']);
+        $this->assertStringContainsString('All requested fields already exist on the model; nothing to do.', Artisan::output());
     }
 
     #[Test]
