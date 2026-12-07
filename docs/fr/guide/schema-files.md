@@ -76,7 +76,7 @@ Une règle du type s'efface devant la vôtre quand les deux règlent la même ch
 
 Sur un champ enum, vos règles suivent `Rule::enum()`. Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
 
-Une chaîne est coupée à chaque `|`, donc une règle qui en contient un s'écrit dans une liste :
+Une chaîne est coupée à chaque `|`. Un `regex` ou un `not_regex` qui en contient un s'écrit dans une liste, où il va jusqu'à la fin de son élément :
 
 ```yaml
 country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
@@ -99,7 +99,7 @@ Invoice:
 
 La relation écrit toujours la colonne, sous la forme `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. L'API accepte alors une facture sans `customer_id` ou avec `null`, et supprimer un client conserve ses factures. Un arbre fonctionne de la même façon, avec `parent_id: bigint nullable` et `parent: belongsTo Category`.
 
-Le champ porte le nom de la clé étrangère : celui de la relation suivi de `_id`, ou de la clé du parent quand elle est [personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), comme `branch_uuid`. Seul `nullable` en est retenu. Quand le champ a aussi `unique`, une valeur par défaut ou des règles, un avertissement `foreign_key_field` indique qu'ils ont été écartés.
+Le champ porte le nom de la clé étrangère : celui de la relation suivi de `_id`, ou de la clé du parent quand elle est [personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), comme `branch_uuid`. Seul `nullable` en est retenu. Quand le champ a aussi `unique`, une valeur par défaut, des règles ou des valeurs d'enum, un avertissement `foreign_key_field` indique qu'ils ont été écartés.
 
 ## Options
 

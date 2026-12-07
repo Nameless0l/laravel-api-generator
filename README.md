@@ -517,7 +517,7 @@ entities:
       commentable: morphTo
 ```
 
-`morphTo` emits `$table->morphs('commentable')` in the migration and `morphTo()` on the model; `morphOne` / `morphMany` point back with the right morph name. In schema files, Mermaid diagrams and `class_data.json`, declaring one side of a `belongsTo` / `hasOne` / `hasMany` / `belongsToMany` is enough: the inverse and its FK column are synthesized automatically, exactly like `--from-database` does.
+`morphTo` emits `$table->nullableMorphs('commentable')` in the migration and `morphTo()` on the model; `morphOne` / `morphMany` point back with the right morph name. In schema files, Mermaid diagrams and `class_data.json`, declaring one side of a `belongsTo` / `hasOne` / `hasMany` / `belongsToMany` is enough: the inverse and its FK column are synthesized automatically, exactly like `--from-database` does.
 
 ---
 

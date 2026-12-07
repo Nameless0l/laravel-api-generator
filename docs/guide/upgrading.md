@@ -114,7 +114,7 @@ The feature test stubs gain optional placeholders for the new cases: `{{patchFie
 
 The versions after 4.2 write stricter requests and size the columns. Two things to know before you regenerate an entity written by 4.2 or earlier.
 
-**Its requests refuse more.** Declared `rules` replaced the rules of the type, and now [add to them](/guide/schema-files#validation-rules): `rules: 'min:0'` on an integer gave `min:0`, and gives `required|integer|min:0`. Add `sometimes` to your rules when clients may leave out a field that has a default. Each item of a list is now one rule, so `['min:3|max:10']` becomes `['min:3', 'max:10']`. A `decimal` is validated against [its column](/guide/field-types#column-sizes): `price: decimal` answers 422 above 999999.99. Declare a larger `max` to widen the rule and the column.
+**Its requests refuse more.** Declared `rules` replaced the rules of the type, and now [add to them](/guide/schema-files#validation-rules): `rules: 'min:0'` on an integer gave `min:0`, and gives `required|integer|min:0`. Add `sometimes` to your rules when clients may leave out a field that has a default. A `decimal` is validated against [its column](/guide/field-types#column-sizes): `price: decimal` answers 422 above 999999.99. Declare a larger `max` to widen the rule and the column.
 
 **Its table stays as it is.** Laravel runs a migration once, so the new sizes of a regenerated create migration only reach new databases. Change the columns of an existing table in a migration of your own:
 

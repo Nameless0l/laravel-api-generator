@@ -15,7 +15,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 - `rules` adds to the rules of the type instead of replacing them: `rules: 'min:0'` on an integer validates `required|integer|min:0`. See [Validation rules](/guide/schema-files#validation-rules).
 - A parent can be optional: declare its foreign key as a nullable field, `customer_id: bigint nullable`, next to the relation. `--from-database` and `--openapi` read it from the column or the spec. See [Optional parents](/guide/schema-files#optional-parents).
 - Columns follow the rules: `max:500` gives a `VARCHAR(500)`, and a `decimal` is sized and bounded, so a price too large for its column answers 422 instead of 500. `float` columns are `DOUBLE`. See [Column sizes](/guide/field-types#column-sizes).
-- Fixed: a `hasOne` declared along with the `belongsTo` of its child no longer adds a `hasMany`.
+- Fixed: a `hasOne` declared along with the `belongsTo` of its child no longer adds a `hasMany`, and a field named like a column of a `morphTo` no longer creates it twice.
 - Regenerating an entity written by 4.2 or earlier makes its requests stricter and leaves its table as it is. See [After 4.2](/guide/upgrading#after-4-2).
 
 ### 4.2.0 - November 11, 2026

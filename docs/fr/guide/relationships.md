@@ -55,6 +55,8 @@ entities:
 
 `morphTo` émet `$table->nullableMorphs('commentable')` dans la migration et `morphTo()` sur le modèle ; `morphOne` / `morphMany` pointent en retour avec le bon nom de morph. L'introspection de base détecte automatiquement les paires de colonnes `*_type` / `*_id` comme `morphTo`.
 
+La relation écrit les deux colonnes, donc un champ nommé `commentable_id` ou `commentable_type` quitte l'entité, comme celui d'une [clé étrangère](/fr/guide/schema-files#parents-facultatifs).
+
 ## Les clés primaires personnalisées se propagent
 
 Quand une entité liée utilise une [clé primaire personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), chaque relation entrante suit : nom de la FK (`country_code`), type de colonne, `->references('code')` et la règle de validation `exists:countries,code`.

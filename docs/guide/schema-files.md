@@ -76,7 +76,7 @@ A rule of the type gives way to yours when both settle the same thing:
 
 On an enum field, your rules follow `Rule::enum()`. On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value. The update request puts `sometimes` in front, as it does for every field.
 
-A string is cut at every `|`, so a rule that contains one goes in a list:
+A string is cut at every `|`. A `regex` or a `not_regex` that contains one goes in a list, where it runs to the end of its item:
 
 ```yaml
 country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
@@ -99,7 +99,7 @@ Invoice:
 
 The relation still writes the column, as `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. The API then accepts an invoice without `customer_id` or with `null`, and deleting a customer keeps its invoices. A tree works the same way, with `parent_id: bigint nullable` and `parent: belongsTo Category`.
 
-The field takes the name of the foreign key: the relation followed by `_id`, or by the key of the parent when it is a [custom one](/guide/field-types#custom-primary-keys), such as `branch_uuid`. Only `nullable` is read from it. When it also has `unique`, a default or rules, a `foreign_key_field` warning says that they were left out.
+The field takes the name of the foreign key: the relation followed by `_id`, or by the key of the parent when it is a [custom one](/guide/field-types#custom-primary-keys), such as `branch_uuid`. Only `nullable` is read from it. When it also has `unique`, a default, rules or enum values, a `foreign_key_field` warning says that they were left out.
 
 ## Options
 

@@ -41,7 +41,7 @@ A single entity also works from the command line:
 php artisan make:fullapi Post --fields="title:string,body:text,status:enum(draft,published)" --soft-deletes
 ```
 
-`--fields` takes `name:type` pairs, `enum(a,b)` values and a `:primary` suffix. Nullable, unique and default values need the schema file.
+`--fields` takes `name:type` pairs, `enum(a,b)` values and the `:nullable`, `:unique` and `:primary` suffixes. Default values and rules need the schema file.
 
 ## Schema file
 
@@ -70,7 +70,7 @@ entities:
 
 - Field shorthand: `<type> [nullable] [unique] [primary] [default=<value>]`.
 - Types: `string`, `text`, `integer`, `bigint`, `float`, `decimal`, `boolean`, `json`, `date`, `datetime`, `timestamp`, `time`, `uuid`, or `enum(a,b)` written without spaces.
-- Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A rule that contains a `|` goes in a list.
+- Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A `regex` that contains a `|` goes in a list.
 - `primary` replaces the auto-increment `id` with that column.
 - Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added.
 - A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`.
@@ -131,7 +131,7 @@ They return the same JSON document as `--json`. Run `php artisan migrate` and `p
 
 - `action` is `create`, `update` (the file exists and would change) or `unchanged`.
 - `"kept": true` marks a file edited by hand since it was generated. It is not written.
-- Warnings worth acting on: `unknown_field_type` (a typo in a field type, generated as a string column), `foreign_key_field` (only `nullable` is read from a field named like a foreign key, its other modifiers and rules were left out), `modified_file_kept`, `legacy_request` (a request left by 3.x, to merge into the new ones then delete) and `api_routes_not_loaded`.
+- Warnings worth acting on: `unknown_field_type` (a typo in a field type, generated as a string column), `foreign_key_field` (only `nullable` is read from a field named like a foreign key or a column of a `morphTo`, its other modifiers and rules were left out), `modified_file_kept`, `legacy_request` (a request left by 3.x, to merge into the new ones then delete) and `api_routes_not_loaded`.
 - `content` is only present with `--dry-run`.
 - On failure the exit code is 1 and each error has a stable `code`: `invalid_request`, `invalid_schema`, `invalid_diagram`, `invalid_json`, `file_not_found`, `write_failed`, `invalid_manifest`, `reserved_field_name`, `enum_name_collision` (two fields would write the same enum class, rename one), `generation_failed` or `unexpected_error`. A `hint` often gives the fix.
 

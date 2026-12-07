@@ -55,6 +55,8 @@ entities:
 
 `morphTo` emits `$table->nullableMorphs('commentable')` in the migration and `morphTo()` on the model; `morphOne` / `morphMany` point back with the right morph name. Database introspection detects `*_type` / `*_id` column pairs as `morphTo` automatically.
 
+The relation writes both columns, so a field named `commentable_id` or `commentable_type` leaves the entity, like the one of a [foreign key](/guide/schema-files#optional-parents).
+
 ## Custom primary keys propagate
 
 When a related entity uses a [custom primary key](/guide/field-types#custom-primary-keys), every incoming relation follows: FK name (`country_code`), column type, `->references('code')` and the `exists:countries,code` validation rule.
