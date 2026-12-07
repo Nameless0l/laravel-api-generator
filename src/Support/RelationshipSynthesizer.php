@@ -41,7 +41,8 @@ class RelationshipSynthesizer
                     continue;
                 }
 
-                if (self::hasRelationTo($target, $inverse->type, $entity->name)
+                $types = $inverse->type === 'oneToMany' ? ['oneToMany', 'oneToOne'] : [$inverse->type];
+                if (self::hasRelationTo($target, $types, $entity->name)
                     || self::roleTaken($target, $added[$target->name] ?? [], $inverse->role)) {
                     continue;
                 }
@@ -241,10 +242,13 @@ class RelationshipSynthesizer
         };
     }
 
-    private static function hasRelationTo(EntityDefinition $entity, string $type, string $relatedModel): bool
+    /**
+     * @param  array<int, string>  $types
+     */
+    private static function hasRelationTo(EntityDefinition $entity, array $types, string $relatedModel): bool
     {
         return $entity->relationships->contains(
-            fn (RelationshipDefinition $rel) => $rel->type === $type && $rel->relatedModel === $relatedModel
+            fn (RelationshipDefinition $rel) => in_array($rel->type, $types, true) && $rel->relatedModel === $relatedModel
         );
     }
 
