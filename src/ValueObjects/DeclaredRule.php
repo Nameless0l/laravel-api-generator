@@ -19,20 +19,37 @@ final readonly class DeclaredRule
     private function __construct(public string $name, public array $parameters) {}
 
     /**
-     * The rules of one item of a schema. A pattern may hold a pipe, so it runs to the end of the item.
+     * Cut at every pipe, except inside the pattern of a regex.
      *
      * @return array<int, string>
      */
-    public static function split(string $item): array
+    public static function split(string $rules): array
     {
-        $rules = explode('|', $item);
-        foreach ($rules as $position => $rule) {
-            if (in_array(self::parse($rule)->name, ['regex', 'not_regex'], true)) {
-                return explode('|', $item, $position + 1);
+        $split = [];
+        foreach (explode('|', $rules) as $piece) {
+            $last = array_key_last($split);
+            if ($last !== null && self::isOpenPattern($split[$last])) {
+                $split[$last] .= "|{$piece}";
+            } else {
+                $split[] = $piece;
             }
         }
 
-        return $rules;
+        return array_values(array_filter(array_map(trim(...), $split), fn (string $rule) => $rule !== ''));
+    }
+
+    private static function isOpenPattern(string $rule): bool
+    {
+        $rule = self::parse(trim($rule));
+        if (! in_array($rule->name, ['regex', 'not_regex'], true)) {
+            return false;
+        }
+
+        $pattern = $rule->parameters[0] ?? '';
+        $closing = preg_quote(strtr(substr($pattern, 0, 1), '([{<', ')]}>'), '/');
+
+        // It closes with a delimiter that is not escaped, then its modifiers
+        return preg_match("/^.(?:[^\\\\]|\\\\.)*{$closing}[a-z]*$/is", $pattern) !== 1;
     }
 
     public static function parse(string $rule): self

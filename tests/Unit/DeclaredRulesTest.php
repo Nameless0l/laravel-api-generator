@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use nameless\CodeGenerator\Tests\AssertsRules;
 use nameless\CodeGenerator\Tests\TestCase;
+use nameless\CodeGenerator\ValueObjects\DeclaredRule;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -151,7 +152,7 @@ class DeclaredRulesTest extends TestCase
         yield 'time, date_format' => [$field('time', 'date_format:H:i'), 'required|date_format:H:i'];
         yield 'time, after' => [$field('time', 'after:08:00'), 'required|date_format:H:i,H:i:s|after:08:00'];
 
-        yield 'names as Laravel reads them' => [$field('string', ' Required | Max:20'), 'string| Required | Max:20'];
+        yield 'names as Laravel reads them' => [$field('string', ' Required | Max:20'), 'string|Required|Max:20'];
     }
 
     #[Test]
@@ -185,33 +186,72 @@ class DeclaredRulesTest extends TestCase
     }
 
     /**
+     * @param  array<int, string>  $expected
+     */
+    #[Test]
+    #[DataProvider('rulesInOnePiece')]
+    public function a_pipe_cuts_the_rules_except_inside_a_pattern(string $rules, array $expected): void
+    {
+        $this->assertSame($expected, DeclaredRule::split($rules));
+    }
+
+    /**
+     * @return array<string, array{string, array<int, string>}>
+     */
+    public static function rulesInOnePiece(): array
+    {
+        return [
+            'spaces and an empty part' => ['min:3| max:10 |', ['min:3', 'max:10']],
+            'a pattern between two rules' => ['min:1|regex:/^(a | b)$/i|max:3', ['min:1', 'regex:/^(a | b)$/i', 'max:3']],
+            'an escaped delimiter' => ['not_regex:/^a\/|b$/ |max:3', ['not_regex:/^a\/|b$/', 'max:3']],
+            'an escaped backslash' => ['regex:/^a\\\\/|max:3', ['regex:/^a\\\\/', 'max:3']],
+            'brackets' => ['regex:{^(a|b)$}|max:3', ['regex:{^(a|b)$}', 'max:3']],
+            'a space, then a pattern with a comma' => ['min:1| Regex:/^a{1,3}$/|max:3', ['min:1', 'Regex:/^a{1,3}$/', 'max:3']],
+            'two patterns' => ['regex:/a|b/|not_regex:/c|d/', ['regex:/a|b/', 'not_regex:/c|d/']],
+            'a pattern that never closes' => ['regex:/^a|max:3', ['regex:/^a|max:3']],
+        ];
+    }
+
+    /**
      * @param  array<int, string>  $accepted
      * @param  array<int, string>  $refused
      */
     #[Test]
-    #[DataProvider('itemsOfSeveralRules')]
-    public function an_item_of_a_list_may_hold_several_rules(string $rules, string $expected, array $accepted, array $refused): void
+    #[DataProvider('rulesOfBothForms')]
+    public function a_string_and_an_item_of_a_list_are_cut_alike(string $rules, string $expected, array $accepted, array $refused): void
     {
-        $field = "code: { type: string, rules: {$rules} }";
         $codes = fn (array $codes) => array_map(fn (string $code) => ['code' => $code], $codes);
 
-        $this->assertSame("'code' => {$expected},", $this->line($field));
-        $this->assertVerdicts($field, $codes($accepted), [[], ...$codes($refused)]);
+        foreach (["'{$rules}'", "['{$rules}']"] as $value) {
+            $field = "code: { type: string, rules: {$value} }";
+
+            $this->assertSame("'code' => {$expected},", $this->line($field));
+            $this->assertVerdicts($field, $codes($accepted), [[], ...$codes($refused)]);
+        }
     }
 
     /**
      * @return array<string, array{string, string, array<int, string>, array<int, string>}>
      */
-    public static function itemsOfSeveralRules(): array
+    public static function rulesOfBothForms(): array
     {
         return [
-            'two rules' => ["['min:3|max:10']", "'required|string|min:3|max:10'", ['abc', 'abcdefghij'], ['ab', 'abcdefghijk']],
-            'two items' => ["['min:3|max:10', alpha]", "'required|string|min:3|max:10|alpha'", ['abc'], ['ab', 'ab1']],
-            'an empty part' => ["['min:3||max:10|']", "'required|string|min:3|max:10'", ['abc'], ['ab', 'abcdefghijk']],
-            'a pattern at the end' => ["['min:3|regex:/^(a|b)+$/']", "['required', 'string', 'max:255', 'min:3', 'regex:/^(a|b)+$/']", ['abab'], ['ab', 'abc']],
-            'a pattern to avoid' => ["['max:10|not_regex:/^(a|b)+$/']", "['required', 'string', 'max:10', 'not_regex:/^(a|b)+$/']", ['abc'], ['abab', 'abcdefghijk']],
-            'a pattern, then an item' => ["['Regex:/^(a|b)+$/', 'min:3|max:10']", "['required', 'string', 'Regex:/^(a|b)+$/', 'min:3', 'max:10']", ['abab'], ['ab', 'abc', 'abababababa']],
+            'two rules' => ['min:3|max:10', "'required|string|min:3|max:10'", ['abc', 'abcdefghij'], ['ab', 'abcdefghijk']],
+            'spaces and an empty part' => ['min:3| max:10 |', "'required|string|min:3|max:10'", ['abc'], ['ab', 'abcdefghijk']],
+            'a pattern alone' => ['regex:/^(FR|CM)$/', "['required', 'string', 'max:255', 'regex:/^(FR|CM)$/']", ['FR', 'CM'], ['DE']],
+            'a pattern between two rules' => ['min:1|regex:/^(a | b)$/i|max:3', "['required', 'string', 'min:1', 'regex:/^(a | b)$/i', 'max:3']", ['a ', ' B'], ['a', 'b']],
+            'a pattern to avoid' => ['not_regex:/^a\/|b$/ |max:3', "['required', 'string', 'not_regex:/^a\/|b$/', 'max:3']", ['abc'], ['a/c', 'ab', 'abcd']],
+            'brackets' => ['regex:{^(a|b)$}|max:3', "['required', 'string', 'regex:{^(a|b)$}', 'max:3']", ['a', 'b'], ['c', 'ab']],
         ];
+    }
+
+    #[Test]
+    public function each_item_of_a_list_is_cut(): void
+    {
+        $this->assertSame(
+            "'code' => ['required', 'string', 'Regex:/^(a|b)+$/', 'min:3', 'max:10', 'alpha'],",
+            $this->line("code: { type: string, rules: ['Regex:/^(a|b)+$/', 'min:3|max:10', alpha] }")
+        );
     }
 
     /**

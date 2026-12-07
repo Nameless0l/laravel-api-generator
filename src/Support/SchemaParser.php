@@ -303,8 +303,7 @@ class SchemaParser
             $unique = (bool) ($fieldDef['unique'] ?? false);
             $primary = (bool) ($fieldDef['primary'] ?? false);
             $default = $this->stringifyDefault($fieldDef['default'] ?? null);
-            $rulesDef = $fieldDef['rules'] ?? [];
-            $rules = is_array($rulesDef) ? array_map('strval', $rulesDef) : explode('|', (string) $rulesDef);
+            $rules = array_map('strval', (array) ($fieldDef['rules'] ?? []));
 
             if (isset($fieldDef['enum']) && is_array($fieldDef['enum'])) {
                 $enumValues = array_map('strval', $fieldDef['enum']);

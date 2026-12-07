@@ -70,7 +70,7 @@ entities:
 
 - Field shorthand: `<type> [nullable] [unique] [primary] [default=<value>]`.
 - Types: `string`, `text`, `integer`, `bigint`, `float`, `decimal`, `boolean`, `json`, `date`, `datetime`, `timestamp`, `time`, `uuid`, or `enum(a,b)` written without spaces.
-- Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A `regex` that contains a `|` goes in a list.
+- Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A `|` inside the pattern of a `regex` does not cut it.
 - `primary` replaces the auto-increment `id` with that column.
 - Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added.
 - A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`.

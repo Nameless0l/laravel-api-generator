@@ -76,11 +76,7 @@ final readonly class FieldDefinition
     ) {
         $this->validateName($name);
         $this->validateType($type);
-        $this->validationRules = collect($validationRules)
-            ->flatMap(DeclaredRule::split(...))
-            ->reject(fn (string $rule) => trim($rule) === '')
-            ->values()
-            ->all();
+        $this->validationRules = collect($validationRules)->flatMap(DeclaredRule::split(...))->values()->all();
     }
 
     /**

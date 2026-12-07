@@ -76,10 +76,10 @@ A rule of the type gives way to yours when both settle the same thing:
 
 On an enum field, your rules follow `Rule::enum()`. On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value. The update request puts `sometimes` in front, as it does for every field.
 
-A string is cut at every `|`. A `regex` or a `not_regex` that contains one goes in a list, where it runs to the end of its item:
+A `|` inside the pattern of a `regex` or a `not_regex` does not cut it, in a string or in a list:
 
 ```yaml
-country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
+country: { type: string, rules: 'size:2|regex:/^(FR|CM)$/' }
 ```
 
 The length and the bounds you declare also [size the column](/guide/field-types#column-sizes).

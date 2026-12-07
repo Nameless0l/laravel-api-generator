@@ -76,10 +76,10 @@ Une règle du type s'efface devant la vôtre quand les deux règlent la même ch
 
 Sur un champ enum, vos règles suivent `Rule::enum()`. Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
 
-Une chaîne est coupée à chaque `|`. Un `regex` ou un `not_regex` qui en contient un s'écrit dans une liste, où il va jusqu'à la fin de son élément :
+Un `|` dans le motif d'un `regex` ou d'un `not_regex` ne le coupe pas, dans une chaîne comme dans une liste :
 
 ```yaml
-country: { type: string, rules: ['regex:/^(FR|CM)$/'] }
+country: { type: string, rules: 'size:2|regex:/^(FR|CM)$/' }
 ```
 
 La longueur et les bornes que vous déclarez [dimensionnent aussi la colonne](/fr/guide/field-types#taille-des-colonnes).
