@@ -114,6 +114,27 @@ class McpToolsTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function the_tools_validate_with_the_declared_rules_too(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => [
+            'country' => ['type' => 'string', 'rules' => ['regex:/^(FR|CM)$/']],
+            'points' => ['type' => 'integer', 'rules' => 'min:0'],
+            'state' => ['enum' => ['open', 'closed'], 'rules' => 'not_in:closed'],
+        ]]])]);
+
+        $create = $this->tool('Ticket', 'CreateTicketTool');
+        $this->assertParses($create);
+        $this->assertStringContainsString("'country' => ['required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $create);
+        $this->assertStringContainsString("'points' => 'required|integer|min:0',", $create);
+        $this->assertStringContainsString("'state' => ['required', Rule::enum(TicketState::class), 'not_in:closed'],", $create);
+
+        $update = $this->tool('Ticket', 'UpdateTicketTool');
+        $this->assertParses($update);
+        $this->assertStringContainsString("'country' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $update);
+        $this->assertStringContainsString("'points' => 'sometimes|required|integer|min:0',", $update);
+    }
+
+    #[Test]
     public function an_update_leaves_its_own_row_out_of_the_unique_rules(): void
     {
         Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => ['code' => 'string primary', 'slug' => 'string unique']]])]);

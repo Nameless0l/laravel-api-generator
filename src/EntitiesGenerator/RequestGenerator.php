@@ -6,6 +6,7 @@ namespace nameless\CodeGenerator\EntitiesGenerator;
 
 use Illuminate\Support\Str;
 use nameless\CodeGenerator\Support\Workspace;
+use nameless\CodeGenerator\ValueObjects\DeclaredRule;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
 use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
@@ -40,15 +41,21 @@ class RequestGenerator extends AbstractGenerator
      */
     public static function fieldRule(FieldDefinition $field, bool $update, string $entity): string
     {
-        if ($field->isEnum()) {
-            $parts = $update ? ["'sometimes'"] : [];
-            $parts[] = $field->nullable ? "'nullable'" : "'required'";
-            $parts[] = "Rule::enum({$field->getEnumClass($entity)}::class)";
+        [$derived, $declared] = self::rulesOf($field, $update);
 
-            return '['.implode(', ', $parts).']';
+        if ($field->isEnum()) {
+            return '['.implode(', ', [
+                ...array_map(self::quote(...), $derived),
+                "Rule::enum({$field->getEnumClass($entity)}::class)",
+                ...array_map(self::quote(...), $declared),
+            ]).']';
         }
 
-        return "'".($update ? 'sometimes|' : '').$field->getValidationRule()."'";
+        $rules = [...$derived, ...$declared];
+
+        return preg_grep("/[|']/", $rules) === []
+            ? self::quote(implode('|', $rules))
+            : '['.implode(', ', array_map(self::quote(...), $rules)).']';
     }
 
     /**
@@ -145,7 +152,7 @@ class RequestGenerator extends AbstractGenerator
      */
     public static function uniqueRule(FieldDefinition $field, string $table, bool $update, string $current, string $keyName = 'id'): string
     {
-        $parts = array_map(fn (string $p) => "'{$p}'", explode('|', ($update ? 'sometimes|' : '').$field->getValidationRule()));
+        $parts = array_map(self::quote(...), array_merge(...self::rulesOf($field, $update)));
         $unique = "Rule::unique('{$table}')";
 
         if ($update) {
@@ -155,5 +162,28 @@ class RequestGenerator extends AbstractGenerator
         $parts[] = $unique;
 
         return '['.implode(', ', $parts).']';
+    }
+
+    /**
+     * @return array{array<int, string>, array<int, string>} the derived rules, then the declared ones
+     */
+    private static function rulesOf(FieldDefinition $field, bool $update): array
+    {
+        if (! $update) {
+            return [$field->getDerivedRules(), $field->validationRules];
+        }
+
+        return [
+            ['sometimes', ...$field->getDerivedRules()],
+            array_values(array_filter($field->validationRules, fn (string $rule) => DeclaredRule::parse($rule)->name !== 'sometimes')),
+        ];
+    }
+
+    /**
+     * Doubles only the backslashes that PHP would read as an escape.
+     */
+    private static function quote(string $rule): string
+    {
+        return "'".preg_replace('/\\\\(?=[\\\\\']|\z)|\'/', '\\\\$0', $rule)."'";
     }
 }

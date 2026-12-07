@@ -19,6 +19,28 @@ final readonly class FieldDefinition
 
     private const TYPE_ALIASES = ['int', 'bool', 'UUID'];
 
+    private const OTHER_TYPES = ['integer', 'numeric', 'decimal', 'boolean', 'array', 'list', 'file', 'image'];
+
+    /**
+     * The declared rules that take the place of each derived one.
+     */
+    private const REPLACED_BY = [
+        'required' => ['required', 'nullable', 'sometimes', 'filled', 'present', 'required_*', 'present_*', 'missing*', 'prohibited*', 'exclude*'],
+        'nullable' => ['nullable', 'required'],
+        'string' => ['string', ...self::OTHER_TYPES],
+        'max:255' => ['max', 'between', 'size', ...self::OTHER_TYPES],
+        'integer' => ['integer'],
+        'boolean' => ['boolean'],
+        'uuid' => ['uuid'],
+        'numeric' => ['numeric'],
+        'array' => ['array', 'json', 'string'],
+        'date' => ['date', 'date_format'],
+        'date_format:H:i,H:i:s' => ['date_format'],
+    ];
+
+    /** @var array<int, string> */
+    public array $validationRules;
+
     /**
      * @param  array<int, string>  $validationRules
      * @param  array<string, mixed>  $attributes
@@ -29,11 +51,12 @@ final readonly class FieldDefinition
         public bool $nullable = false,
         public bool $unique = false,
         public ?string $default = null,
-        public array $validationRules = [],
+        array $validationRules = [],
         public array $attributes = []
     ) {
         $this->validateName($name);
         $this->validateType($type);
+        $this->validationRules = array_values(array_filter($validationRules, fn (string $rule) => trim($rule) !== ''));
     }
 
     /**
@@ -146,29 +169,37 @@ final readonly class FieldDefinition
 
     public function getValidationRule(): string
     {
-        if (! empty($this->validationRules)) {
-            return implode('|', $this->validationRules);
-        }
+        return implode('|', [...$this->getDerivedRules(), ...$this->validationRules]);
+    }
 
-        $rule = match ($this->type) {
-            'string' => 'string|max:255',
-            'integer', 'int', 'bigint' => 'integer',
-            'boolean', 'bool' => 'boolean',
-            'text' => 'string',
-            'uuid', 'UUID' => 'uuid',
-            'float', 'decimal' => 'numeric',
-            'json' => 'array',
-            'date', 'datetime', 'timestamp' => 'date',
-            'time' => 'date_format:H:i,H:i:s',
-            default => 'string'
+    /**
+     * What the type asks for, less what the declared rules already settle.
+     * Rule::unique() and Rule::enum() need a table or a class, so
+     * RequestGenerator writes them.
+     *
+     * @return array<int, string>
+     */
+    public function getDerivedRules(): array
+    {
+        $type = match ($this->type) {
+            'string' => ['string', 'max:255'],
+            'integer', 'int', 'bigint' => ['integer'],
+            'boolean', 'bool' => ['boolean'],
+            'uuid', 'UUID' => ['uuid'],
+            'float', 'decimal' => ['numeric'],
+            'json' => ['array'],
+            'date', 'datetime', 'timestamp' => ['date'],
+            'time' => ['date_format:H:i,H:i:s'],
+            default => ['string'],
         };
 
-        $prefix = $this->nullable ? 'nullable' : 'required';
+        $derived = [$this->nullable ? 'nullable' : 'required', ...($this->isEnum() ? [] : $type)];
+        $declared = collect($this->validationRules)->map(fn (string $rule) => DeclaredRule::parse($rule)->name);
 
-        // Note: uniqueness is NOT appended here; a bare "unique" rule is
-        // invalid in Laravel (it needs the table). RequestGenerator emits a
-        // proper Rule::unique() using the entity's table name.
-        return "{$prefix}|{$rule}";
+        return array_values(array_filter(
+            $derived,
+            fn (string $rule) => ! $declared->contains(fn (string $name) => Str::is(self::REPLACED_BY[$rule], $name))
+        ));
     }
 
     public function isEnum(): bool

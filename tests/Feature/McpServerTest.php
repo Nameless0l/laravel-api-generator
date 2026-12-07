@@ -178,6 +178,26 @@ class McpServerTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function added_fields_keep_their_declared_rules(): void
+    {
+        ApiGeneratorServer::tool(GenerateApiTool::class, ['schema' => self::SCHEMA])->assertOk();
+        ApiGeneratorServer::tool(AddFieldsTool::class, ['entity' => 'Gizmo', 'fields' => [
+            'lot' => ['type' => 'string', 'rules' => ['regex:/^(FR|CM)-\d+$/']],
+            'ref' => ['type' => 'string', 'unique' => true, 'rules' => ['regex:/^(A|B)\d+$/']],
+            'points' => ['type' => 'integer', 'rules' => 'sometimes|min:0'],
+        ]])->assertOk();
+
+        $store = (string) file_get_contents(app_path('Http/Requests/StoreGizmoRequest.php'));
+        $this->assertStringContainsString("'lot' => ['required', 'string', 'max:255', 'regex:/^(FR|CM)-\d+$/'],", $store);
+        $this->assertStringContainsString("'ref' => ['required', 'string', 'max:255', 'regex:/^(A|B)\d+$/', Rule::unique('gizmos')],", $store);
+        $this->assertStringContainsString("'points' => 'integer|sometimes|min:0',", $store);
+
+        $update = (string) file_get_contents(app_path('Http/Requests/UpdateGizmoRequest.php'));
+        $this->assertStringContainsString("'lot' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(FR|CM)-\d+$/'],", $update);
+        $this->assertStringContainsString("'points' => 'sometimes|integer|min:0',", $update);
+    }
+
+    #[Test]
     public function errors_come_back_with_a_stable_code(): void
     {
         ApiGeneratorServer::tool(PlanApiTool::class, ['schema' => ['entities' => []]])->assertHasErrors(['"code":"invalid_schema"']);
