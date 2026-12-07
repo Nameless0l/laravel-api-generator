@@ -377,7 +377,7 @@ class MakeApiCommand extends Command
         }
 
         // Until 4.2 a foreign key could be recorded as a field too.
-        [$definitions] = RelationshipSynthesizer::absorbForeignKeyFields(collect([$definition]), Manifest::PATH);
+        [$definitions, $this->inputWarnings] = RelationshipSynthesizer::absorbForeignKeyFields(collect([$definition]), Manifest::PATH);
 
         return $definitions->firstOrFail()->withOptions($options);
     }
