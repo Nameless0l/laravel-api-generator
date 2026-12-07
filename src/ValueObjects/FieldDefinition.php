@@ -183,7 +183,7 @@ final readonly class FieldDefinition
         $size = $this->getSize();
         $arguments = match ($this->getDatabaseType()) {
             'string' => [$this->getLength()],
-            'decimal' => [$size->digitsBeforePoint() + $size->digitsAfterPoint(), $size->digitsAfterPoint()],
+            'decimal' => [$size->precision(), $size->digitsAfterPoint()],
             default => [],
         };
 
@@ -226,7 +226,9 @@ final readonly class FieldDefinition
             'string', 'text', 'uuid', 'UUID' => 'string',
             'integer', 'int', 'bigint' => 'int',
             'boolean', 'bool' => 'bool',
-            'float', 'decimal' => 'float',
+            'float' => 'float',
+            // A float reaches the database with 14 digits
+            'decimal' => $this->getSize()->precision() > 14 ? 'string' : 'float',
             'json' => 'array',
             'date', 'datetime', 'timestamp', 'time' => 'string',
             default => 'string'

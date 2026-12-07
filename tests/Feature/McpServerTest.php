@@ -207,6 +207,7 @@ class McpServerTest extends GeneratorTestCase
             'budget' => ['type' => 'decimal', 'rules' => 'min:0|max:100000000'],
             'rate' => ['type' => 'decimal', 'rules' => 'decimal:0,4'],
             'fee' => ['type' => 'decimal', 'unique' => true, 'rules' => 'min:0'],
+            'balance' => ['type' => 'decimal', 'rules' => 'decimal:0,8|max:21000000'],
             'latitude' => 'float',
         ]])->assertOk();
 
@@ -216,12 +217,17 @@ class McpServerTest extends GeneratorTestCase
         $this->assertStringContainsString("\$table->decimal('budget', 11, 2);", $migration);
         $this->assertStringContainsString("\$table->decimal('rate', 10, 4);", $migration);
         $this->assertStringContainsString("\$table->decimal('fee')->unique();", $migration);
+        $this->assertStringContainsString("\$table->decimal('balance', 16, 8);", $migration);
         $this->assertStringContainsString("\$table->double('latitude');", $migration);
 
         $model = (string) file_get_contents(base_path(self::MODEL));
         $this->assertStringContainsString("'budget' => 'decimal:2',", $model);
         $this->assertStringContainsString("'rate' => 'decimal:4',", $model);
         $this->assertStringContainsString("'latitude' => 'float',", $model);
+
+        $dto = (string) file_get_contents(app_path('DTO/GizmoDTO.php'));
+        $this->assertStringContainsString('public ?string $balance = null,', $dto);
+        $this->assertStringContainsString("balance: isset(\$data['balance']) ? (string) (is_float(\$data['balance']) ? json_encode(\$data['balance']) : \$data['balance']) : null,", $dto);
 
         $store = (string) file_get_contents(app_path('Http/Requests/StoreGizmoRequest.php'));
         $this->assertStringContainsString("'link' => ['required', 'string', 'max:2048', 'max:768', Rule::unique('gizmos')],", $store);

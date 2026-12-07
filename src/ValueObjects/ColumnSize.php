@@ -66,6 +66,11 @@ final readonly class ColumnSize
         return true;
     }
 
+    public function precision(): int
+    {
+        return $this->digitsBeforePoint() + $this->digitsAfterPoint();
+    }
+
     public function digitsBeforePoint(): int
     {
         $numbers = array_filter([$this->lowerBound(), $this->upperBound(), $this->default], is_numeric(...));
@@ -77,7 +82,7 @@ final readonly class ColumnSize
 
     public function digitsAfterPoint(): int
     {
-        $numbers = array_filter([$this->default, ...$this->arguments(['multiple_of' => 0])], is_numeric(...));
+        $numbers = array_filter([$this->lowerBound(), $this->upperBound(), $this->default, ...$this->arguments(['multiple_of' => 0])], is_numeric(...));
         $needed = array_map(fn (string $number) => self::digits($number)[1], $numbers);
         $allowed = [...$this->arguments(['decimal' => 0]), ...$this->arguments(['decimal' => 1])];
 

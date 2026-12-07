@@ -98,6 +98,13 @@ class ColumnSizeTest extends TestCase
                 ['0.1234', '999999.9999'],
                 ['0.12345', '1000000'],
             ],
+            'a decimal whose bound has more places' => [
+                "weight: { type: decimal, rules: 'min:0|max:999999.999' }",
+                "decimal('weight', 9, 3)",
+                'required|numeric|min:0|max:999999.999',
+                ['999999.999', '999999.996', 0],
+                ['999999.9991', 1000000],
+            ],
             'a decimal of eight digits' => [
                 "amount: { type: decimal, rules: 'digits:8' }",
                 "decimal('amount', 10, 2)",
@@ -191,7 +198,9 @@ class ColumnSizeTest extends TestCase
         yield 'the places of decimal' => ['decimal', 'decimal:3', "decimal('size', 9, 3)"];
         yield 'the places of the default' => ['decimal', 'min:0', "decimal('size', 10, 4)->default('0.0825')", '0.0825'];
         yield 'places and bounds' => ['decimal', 'decimal:0,3|max:1000000', "decimal('size', 10, 3)"];
-        yield 'the places of a bound are not those of the column' => ['decimal', 'min:0.001', "decimal('size')"];
+        yield 'the places of a lower bound' => ['decimal', 'min:0.001', "decimal('size', 9, 3)"];
+        yield 'the places of an upper bound' => ['decimal', 'max:999999.999', "decimal('size', 9, 3)"];
+        yield 'the places of the tightest bound' => ['decimal', 'max:99.999|max:50', "decimal('size')"];
 
         yield 'the largest integer' => ['integer', 'between:-2147483648,2147483647', "integer('size')"];
         yield 'above the largest integer' => ['integer', 'max:2147483648', "bigInteger('size')"];
@@ -258,6 +267,17 @@ class ColumnSizeTest extends TestCase
         $this->assertSame("'decimal:2'", $cast('price: decimal'));
         $this->assertSame("'decimal:4'", $cast("rate: { type: decimal, rules: 'decimal:0,4' }"));
         $this->assertSame("'float'", $cast('latitude: float'));
+    }
+
+    #[Test]
+    public function a_decimal_of_more_than_14_digits_is_text_in_php(): void
+    {
+        $type = fn (string $field) => $this->entity($field)->fields->firstOrFail()->getPhpType();
+
+        $this->assertSame('float', $type('price: decimal'));
+        $this->assertSame('float', $type("budget: { type: decimal, rules: 'max:999999999999.99' }"));
+        $this->assertSame('string', $type("budget: { type: decimal, rules: 'max:9999999999999.99' }"));
+        $this->assertSame('string', $type("balance: { type: decimal, rules: 'decimal:0,8|max:21000000' }"));
     }
 
     #[Test]

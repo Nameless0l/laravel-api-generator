@@ -321,7 +321,7 @@ class EntityEvolutionService
         $content = $content === null ? null : $this->insertBefore(
             $content,
             '/^([ \t]*)provided: array_keys\(\$data\)/m',
-            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType()))
+            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType(), $f->type))
         );
 
         if ($content === null) {
