@@ -27,6 +27,8 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 
 Chaque type se propage dans toute la pile : colonne de migration, règles de validation, cast du modèle, valeur de factory, type de propriété du DTO et `@property` du PHPDoc.
 
+Quand vos règles comparent un `time` avec `after`, `before` ou `date_equals`, un `regex` des deux mêmes formats remplace `date_format`, car Laravel ne compare qu'avec son premier format.
+
 ## Taille des colonnes
 
 Dans un fichier de schéma, les [règles](/fr/guide/schema-files#regles-de-validation) d'un champ dimensionnent aussi sa colonne, pour que la base puisse contenir ce que la request accepte :
@@ -44,6 +46,8 @@ Dans un fichier de schéma, les [règles](/fr/guide/schema-files#regles-de-valid
 - **`decimal`** : 6 chiffres avant la virgule et 2 après, davantage quand les bornes (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), le nombre de chiffres (`digits`, `digits_between`, `max_digits`), la valeur par défaut, `multiple_of` ou `decimal:a,b` en demandent plus. Un côté que les règles laissent ouvert est borné par la colonne : `rules: 'min:0'` donne `min:0|max:999999.99`, et une valeur plus grande reçoit un 422.
 - **`integer`** : un `bigInteger` quand ces bornes, ce nombre de chiffres ou la valeur par défaut ne tiennent pas sur 32 bits. Aucune borne n'est ajoutée, donc prenez `bigint` pour les nombres au-delà de 2147483647.
 - **`float`** : un `double`, sans bornes. Il convient aux coordonnées et aux mesures, et `decimal` convient aux montants.
+
+Au-delà de 14 chiffres en tout, le DTO garde un `decimal` sous forme de `string`, car un float PHP perd les derniers en route vers la base. Un nombre JSON est exact jusqu'à 15 chiffres : envoyez un montant plus long sous forme de chaîne. SQLite n'a pas de décimal exact et arrondit ces montants à la lecture.
 
 ## Champs enum natifs
 

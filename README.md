@@ -269,7 +269,7 @@ php artisan make:fullapi --openapi=openapi.yaml --dry-run
 php artisan make:fullapi --openapi=openapi.yaml
 ```
 
-References become `belongsTo`, lists of references `hasMany` (or `belongsToMany` when both sides list each other), `postId` next to a `Post` schema a relation, string enums PHP enums, `deletedAt` soft deletes, and optional properties nullable columns, foreign keys included. Error, pagination and payload schemas such as `NewPet` or `CreatePetRequest` are skipped, each with a warning. See [OpenAPI Specs](https://nameless0l.github.io/laravel-api-generator/guide/openapi).
+References become `belongsTo`, lists of references `hasMany` (or `belongsToMany` when both sides list each other), `postId` next to a `Post` schema a relation, string enums PHP enums, `deletedAt` soft deletes, and optional properties nullable columns, id properties included. Error, pagination and payload schemas such as `NewPet` or `CreatePetRequest` are skipped, each with a warning. See [OpenAPI Specs](https://nameless0l.github.io/laravel-api-generator/guide/openapi).
 
 ### Spatie QueryBuilder integration (`--query-builder`)
 

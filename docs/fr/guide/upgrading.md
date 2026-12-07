@@ -112,9 +112,11 @@ Les stubs des tests feature gagnent des placeholders facultatifs pour les nouvea
 
 ## Après la 4.2
 
-Les versions après la 4.2 écrivent des requests plus strictes et dimensionnent les colonnes. Deux choses à savoir avant de régénérer une entité écrite par la 4.2 ou une version antérieure.
+Les versions après la 4.2 écrivent des requests plus strictes et dimensionnent les colonnes. Trois choses à savoir avant de régénérer une entité écrite par la 4.2 ou une version antérieure.
 
-**Ses requests refusent davantage.** Les `rules` déclarées remplaçaient les règles du type, et maintenant elles [s'y ajoutent](/fr/guide/schema-files#regles-de-validation) : `rules: 'min:0'` sur un entier donnait `min:0`, et donne `required|integer|min:0`. Ajoutez `sometimes` à vos règles quand les clients peuvent omettre un champ qui a une valeur par défaut. Un `decimal` est validé selon [sa colonne](/fr/guide/field-types#taille-des-colonnes) : `price: decimal` répond 422 au-delà de 999999.99. Déclarez un `max` plus grand pour élargir la règle et la colonne.
+**Ses requests refusent davantage.** Les `rules` déclarées remplaçaient les règles du type, et maintenant elles [s'y ajoutent](/fr/guide/schema-files#regles-de-validation) : `rules: 'min:0'` sur un entier donnait `min:0`, et donne `required|integer|min:0`. Ajoutez `sometimes` à vos règles quand les clients peuvent omettre un champ qui a une valeur par défaut. Les règles d'un champ enum, que la 4.2 ignorait, s'appliquent aussi. Un `decimal` est validé selon [sa colonne](/fr/guide/field-types#taille-des-colonnes) : `price: decimal` répond 422 au-delà de 999999.99. Déclarez un `max` plus grand pour élargir la règle et la colonne.
+
+**Son modèle, sa resource et son DTO peuvent changer.** Un parent qui déclare un `hasOne` perd le `hasMany` que la 4.2 ajoutait pour le même enfant. Une clé étrangère qui était aussi un champ quitte la resource JSON, qui ne liste pas les clés des relations : ajoutez-la dans cette resource si vos clients la lisent. Le DTO garde un `decimal` de [plus de 14 chiffres](/fr/guide/field-types#taille-des-colonnes) sous forme de `string`.
 
 **Sa table reste telle quelle.** Laravel n'exécute une migration qu'une fois, donc les nouvelles tailles d'une migration de création régénérée n'arrivent que dans les nouvelles bases. Modifiez les colonnes d'une table existante dans votre propre migration :
 

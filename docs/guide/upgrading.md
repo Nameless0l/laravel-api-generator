@@ -112,9 +112,11 @@ The feature test stubs gain optional placeholders for the new cases: `{{patchFie
 
 ## After 4.2
 
-The versions after 4.2 write stricter requests and size the columns. Two things to know before you regenerate an entity written by 4.2 or earlier.
+The versions after 4.2 write stricter requests and size the columns. Three things to know before you regenerate an entity written by 4.2 or earlier.
 
-**Its requests refuse more.** Declared `rules` replaced the rules of the type, and now [add to them](/guide/schema-files#validation-rules): `rules: 'min:0'` on an integer gave `min:0`, and gives `required|integer|min:0`. Add `sometimes` to your rules when clients may leave out a field that has a default. A `decimal` is validated against [its column](/guide/field-types#column-sizes): `price: decimal` answers 422 above 999999.99. Declare a larger `max` to widen the rule and the column.
+**Its requests refuse more.** Declared `rules` replaced the rules of the type, and now [add to them](/guide/schema-files#validation-rules): `rules: 'min:0'` on an integer gave `min:0`, and gives `required|integer|min:0`. Add `sometimes` to your rules when clients may leave out a field that has a default. The rules of an enum field, which 4.2 ignored, apply too. A `decimal` is validated against [its column](/guide/field-types#column-sizes): `price: decimal` answers 422 above 999999.99. Declare a larger `max` to widen the rule and the column.
+
+**Its model, resource and DTO may change.** A parent that declares a `hasOne` loses the `hasMany` that 4.2 added for the same child. A foreign key that was also a field leaves the JSON resource, which does not list the keys of the relations: add it there if your clients read it. The DTO holds a `decimal` of [more than 14 digits](/guide/field-types#column-sizes) as a `string`.
 
 **Its table stays as it is.** Laravel runs a migration once, so the new sizes of a regenerated create migration only reach new databases. Change the columns of an existing table in a migration of your own:
 

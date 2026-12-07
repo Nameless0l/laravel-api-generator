@@ -70,11 +70,13 @@ fields:
 A rule of the type gives way to yours when both settle the same thing:
 
 - `max`, `between` and `size` replace `max:255`;
-- a rule for another type, such as `numeric`, `boolean` or `file`, replaces `string` and `max:255`;
+- a rule for another type, such as `numeric`, `boolean`, `array` or `mimes`, replaces `string` and `max:255`;
 - `date_format` replaces `date`;
 - `nullable`, `sometimes`, `filled`, `present` and the conditional rules (`required_if`, `prohibited_unless`, `exclude_if`...) replace `required`. The column stays `NOT NULL`: also make the field nullable, or give it a default, when it may be absent.
 
-On an enum field, your rules follow `Rule::enum()`. On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value. The update request puts `sometimes` in front, as it does for every field.
+Your rules follow those of the type, and `Rule::enum()` on an enum field. Only `required` and the exclusions (`exclude_if`, `exclude_unless`...) come before, so an empty or excluded value is not checked against the type. The update request puts `sometimes` in front, as it does for every field.
+
+On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value.
 
 A `|` inside the pattern of a `regex` or a `not_regex` does not cut it, in a string or in a list:
 

@@ -27,6 +27,8 @@ php artisan make:fullapi Product --fields="name:string,price:decimal,stock:integ
 
 Every type flows through the whole stack: migration column, validation rules, model cast, factory value, DTO property type and PHPDoc `@property`.
 
+When your rules compare a `time` with `after`, `before` or `date_equals`, a `regex` of the same two formats replaces `date_format`, because Laravel compares with its first format only.
+
 ## Column sizes
 
 In a schema file, the [rules](/guide/schema-files#validation-rules) of a field also size its column, so the database can hold what the request accepts:
@@ -44,6 +46,8 @@ In a schema file, the [rules](/guide/schema-files#validation-rules) of a field a
 - **`decimal`**: 6 digits before the point and 2 after it, more when the bounds (`min`, `max`, `between`, `size`, `gt`, `gte`, `lt`, `lte`), the number of digits (`digits`, `digits_between`, `max_digits`), the default, `multiple_of` or `decimal:a,b` need them. A side the rules leave open is bounded by the column: `rules: 'min:0'` gives `min:0|max:999999.99`, and a larger value answers 422.
 - **`integer`**: a `bigInteger` when these bounds, this number of digits or the default do not fit in 32 bits. No bound is added, so use `bigint` for numbers above 2147483647.
 - **`float`**: a `double`, without bounds. It suits coordinates and measurements, and `decimal` suits amounts.
+
+Above 14 digits in all, the DTO holds a `decimal` as a `string`, because a PHP float loses the last ones on its way to the database. A JSON number is exact up to 15 digits: send a longer amount as a string. SQLite has no exact decimal and rounds these amounts when it reads them back.
 
 ## Native enum fields
 

@@ -70,11 +70,13 @@ fields:
 Une règle du type s'efface devant la vôtre quand les deux règlent la même chose :
 
 - `max`, `between` et `size` remplacent `max:255` ;
-- une règle d'un autre type, comme `numeric`, `boolean` ou `file`, remplace `string` et `max:255` ;
+- une règle d'un autre type, comme `numeric`, `boolean`, `array` ou `mimes`, remplace `string` et `max:255` ;
 - `date_format` remplace `date` ;
 - `nullable`, `sometimes`, `filled`, `present` et les règles conditionnelles (`required_if`, `prohibited_unless`, `exclude_if`...) remplacent `required`. La colonne reste `NOT NULL` : rendez aussi le champ nullable, ou donnez-lui une valeur par défaut, quand il peut être absent.
 
-Sur un champ enum, vos règles suivent `Rule::enum()`. Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
+Vos règles suivent celles du type, et `Rule::enum()` sur un champ enum. Seuls `required` et les exclusions (`exclude_if`, `exclude_unless`...) passent avant, pour qu'une valeur vide ou exclue ne soit pas validée selon le type. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
+
+Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur.
 
 Un `|` dans le motif d'un `regex` ou d'un `not_regex` ne le coupe pas, dans une chaîne comme dans une liste :
 
