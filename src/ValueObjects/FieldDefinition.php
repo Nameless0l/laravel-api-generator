@@ -276,6 +276,15 @@ final readonly class FieldDefinition
     }
 
     /**
+     * Whether every request that leaves the field out is refused.
+     */
+    public function isRequired(): bool
+    {
+        return in_array('required', $this->getDerivedRules(), true)
+            || ($this->declares(['required', 'present']) && ! $this->declares(['sometimes', 'exclude*']));
+    }
+
+    /**
      * @param  array<int, string>  $names
      */
     private function declares(array $names): bool

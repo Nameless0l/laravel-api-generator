@@ -239,6 +239,35 @@ class DeclaredRulesTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('presences')]
+    public function a_field_is_required_when_no_request_may_leave_it_out(string $options, bool $required): void
+    {
+        $entity = $this->entity("value: { type: string, {$options} }");
+        $refuses = fn (array $data) => Validator::make($data, $this->rules($entity, false))->fails();
+
+        $this->assertSame($required, $refuses([]) && $refuses(['kind' => 'vip']));
+        $this->assertSame($required, $entity->fields->firstOrFail()->isRequired());
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function presences(): array
+    {
+        return [
+            'no rule' => ["rules: ''", true],
+            'nullable' => ['nullable: true', false],
+            'a default' => ['default: none', true],
+            'a nullable field with required' => ["nullable: true, rules: 'Required'", true],
+            'a nullable field with present' => ["nullable: true, rules: 'present'", true],
+            'sometimes' => ["rules: 'sometimes|min:3'", false],
+            'sometimes and required' => ["rules: 'sometimes|required'", false],
+            'an exclusion and required' => ["rules: 'exclude_if:kind,vip|required'", false],
+            'required in one case' => ["rules: 'required_unless:kind,vip'", false],
+        ];
+    }
+
+    #[Test]
     #[DataProvider('emptyRules')]
     public function empty_rules_count_as_no_rule(string $rules, string $expected): void
     {

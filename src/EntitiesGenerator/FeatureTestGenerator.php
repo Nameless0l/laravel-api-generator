@@ -184,7 +184,7 @@ PHPUNIT;
     private function requiresInput(EntityDefinition $definition): bool
     {
         return $definition->relationships->contains(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey() && ! $rel->nullable)
-            || $definition->fields->contains(fn (FieldDefinition $field) => in_array('required', [...$field->getDerivedRules(), ...$field->validationRules], true));
+            || $definition->fields->contains(fn (FieldDefinition $field) => $field->isRequired());
     }
 
     private function generateRequiredFieldsTest(EntityDefinition $definition): string

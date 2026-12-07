@@ -138,6 +138,33 @@ class McpToolsTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function a_property_is_required_when_its_rule_is(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema([
+            'Owner' => ['fields' => ['name' => 'string']],
+            'Ticket' => ['mcp' => true, 'relations' => ['owner' => 'belongsTo Owner'], 'fields' => [
+                'subject' => 'string',
+                'views' => ['type' => 'integer', 'default' => 0, 'rules' => 'sometimes|min:0'],
+                'note' => 'text nullable',
+                'code' => ['type' => 'string', 'nullable' => true, 'rules' => 'required'],
+            ]],
+        ])]);
+
+        $create = $this->tool('Ticket', 'CreateTicketTool');
+        $this->assertStringContainsString("'owner_id' => \$schema->integer()->required(),", $create);
+        $this->assertStringContainsString("'subject' => \$schema->string()->required(),", $create);
+        $this->assertStringContainsString("'views' => \$schema->integer(),", $create);
+        $this->assertStringContainsString("'note' => \$schema->string()->nullable(),", $create);
+        $this->assertStringContainsString("'code' => \$schema->string()->required(),", $create);
+
+        $update = $this->tool('Ticket', 'UpdateTicketTool');
+        $this->assertStringContainsString("'owner_id' => \$schema->integer(),", $update);
+        $this->assertStringContainsString("'views' => \$schema->integer(),", $update);
+        $this->assertStringContainsString("'note' => \$schema->string()->nullable(),", $update);
+        $this->assertStringContainsString("'code' => \$schema->string(),", $update);
+    }
+
+    #[Test]
     public function the_parent_of_a_nullable_field_is_an_optional_property(): void
     {
         Artisan::call('make:fullapi', ['--schema' => $this->schema([
