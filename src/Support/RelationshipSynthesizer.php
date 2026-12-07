@@ -6,6 +6,7 @@ namespace nameless\CodeGenerator\Support;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use nameless\CodeGenerator\Exceptions\CodeGeneratorException;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
 
@@ -82,6 +83,46 @@ class RelationshipSynthesizer
     }
 
     /**
+     * The relation writes the column of its foreign key, so a field of the
+     * same name leaves the entity and only says whether the relation is optional.
+     *
+     * @param  Collection<int, EntityDefinition>  $entities  with their related keys resolved
+     * @return array{Collection<int, EntityDefinition>, array<int, array{code: string, message: string}>} the entities, then the warnings
+     */
+    public static function absorbForeignKeyFields(Collection $entities, string $source): array
+    {
+        $warnings = [];
+
+        $entities = $entities->map(function (EntityDefinition $entity) use ($source, &$warnings) {
+            $fields = $entity->fields->keyBy('name');
+
+            $relationships = $entity->relationships->map(function (RelationshipDefinition $rel) use ($entity, $source, $fields, &$warnings) {
+                $field = $rel->requiresForeignKey() ? $fields->pull($rel->getForeignKeyName()) : null;
+                if ($field === null) {
+                    return $rel;
+                }
+
+                if ($field->isPrimary()) {
+                    throw CodeGeneratorException::invalidSchema($source, "relation '{$entity->name}.{$rel->role}': its foreign key '{$field->name}' cannot also be the primary key");
+                }
+
+                if ($field->unique || $field->default !== null || $field->validationRules !== []) {
+                    $warnings[] = [
+                        'code' => 'foreign_key_field',
+                        'message' => "{$entity->name}.{$field->name}: the relation '{$rel->role}' creates this column, only 'nullable' was kept from the field",
+                    ];
+                }
+
+                return $field->nullable ? $rel->asNullable() : $rel;
+            });
+
+            return new EntityDefinition($entity->name, $fields->values(), $relationships, $entity->parent, $entity->options);
+        });
+
+        return [$entities, $warnings];
+    }
+
+    /**
      * @param  Collection<int, EntityDefinition>  $entities
      * @return Collection<int, EntityDefinition>
      */
@@ -154,7 +195,8 @@ class RelationshipSynthesizer
                     pivotTable: $rel->pivotTable,
                     morphName: $rel->morphName,
                     relatedKey: $primaryField->name,
-                    relatedKeyType: $primaryField->type
+                    relatedKeyType: $primaryField->type,
+                    nullable: $rel->nullable
                 );
             });
 

@@ -155,6 +155,7 @@ class MigrationGenerator extends AbstractGenerator
             ->map(function (RelationshipDefinition $rel) {
                 $fk = $rel->getForeignKeyName();
                 $relatedTable = Str::plural(Str::snake($rel->relatedModel));
+                [$nullable, $onDelete] = $rel->nullable ? ['->nullable()', 'nullOnDelete'] : ['', 'cascadeOnDelete'];
 
                 if ($rel->referencesCustomKey()) {
                     $columnType = match ($rel->relatedKeyType) {
@@ -163,11 +164,11 @@ class MigrationGenerator extends AbstractGenerator
                         default => 'string',
                     };
 
-                    return "            \$table->{$columnType}('{$fk}');\n".
-                        "            \$table->foreign('{$fk}')->references('{$rel->relatedKey}')->on('{$relatedTable}')->cascadeOnDelete();";
+                    return "            \$table->{$columnType}('{$fk}'){$nullable};\n".
+                        "            \$table->foreign('{$fk}')->references('{$rel->relatedKey}')->on('{$relatedTable}')->{$onDelete}();";
                 }
 
-                return "            \$table->foreignId('{$fk}')->constrained('{$relatedTable}')->cascadeOnDelete();";
+                return "            \$table->foreignId('{$fk}'){$nullable}->constrained('{$relatedTable}')->{$onDelete}();";
             })->toArray();
 
         $morphs = $definition->relationships

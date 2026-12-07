@@ -133,7 +133,9 @@ class RequestGenerator extends AbstractGenerator
                     default => 'string',
                 };
 
-                return "'{$fk}' => '{$sometimes}required|{$type}|exists:{$table},{$column}',";
+                $presence = $rel->nullable ? 'nullable' : 'required';
+
+                return "'{$fk}' => '{$sometimes}{$presence}|{$type}|exists:{$table},{$column}',";
             });
 
         $rules = $definition->fields->map(function (FieldDefinition $field) use ($definition, $update, $current) {

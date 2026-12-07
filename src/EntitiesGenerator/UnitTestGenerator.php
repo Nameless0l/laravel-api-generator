@@ -54,6 +54,7 @@ class UnitTestGenerator extends AbstractGenerator
 
         $belongsToRels = $definition->relationships
             ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey());
+        $requiredRels = $belongsToRels->reject(fn (RelationshipDefinition $rel) => $rel->nullable);
         $pk = $definition->getPrimaryKeyName();
 
         return [
@@ -64,8 +65,8 @@ class UnitTestGenerator extends AbstractGenerator
             'tableName' => $definition->getTableName(),
             'dtoConstructorArgs' => $this->generateDtoArgs($definition),
             'deleteAssertion' => $deleteAssertion,
-            'relatedImports' => $this->generateRelatedImports($belongsToRels, $definition->name),
-            'createRelatedModels' => $this->generateCreateRelatedModels($belongsToRels),
+            'relatedImports' => $this->generateRelatedImports($requiredRels, $definition->name),
+            'createRelatedModels' => $this->generateCreateRelatedModels($requiredRels),
             'dtoFkArgs' => $this->generateDtoFkArgs($belongsToRels),
             'updateCreateRelatedOrUseExisting' => $this->generateUpdateRelatedSetup($definition, $belongsToRels),
             'updateDtoFkArgs' => $this->generateUpdateDtoFkArgs($definition, $belongsToRels),
@@ -144,9 +145,9 @@ class UnitTestGenerator extends AbstractGenerator
 
         return "\n".$belongsToRels
             ->map(function (RelationshipDefinition $rel) {
-                $varName = Str::camel($rel->relatedModel);
+                $value = $rel->nullable ? 'null' : '$'.Str::camel($rel->relatedModel).'->getKey()';
 
-                return "            {$rel->getForeignKeyName()}: \${$varName}->getKey(),";
+                return "            {$rel->getForeignKeyName()}: {$value},";
             })
             ->implode("\n");
     }

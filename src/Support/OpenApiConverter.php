@@ -208,22 +208,33 @@ final class OpenApiConverter
             }
         }
 
+        $roles = [];
+        foreach (array_keys($relations) as $role) {
+            $roles[Str::camel($role)] = $role;
+        }
+
+        // post_id or postId, next to a post relation or a Post resource
+        $foreignKeys = [];
         foreach ($fields as $column => $field) {
-            $owner = $this->foreignKeyOwner($column, $resources);
-            if ($owner === null) {
+            if (! preg_match('/^(.+?)(?:_id|Id)$/', $column, $matches)) {
                 continue;
             }
 
-            $role = Str::snake((string) preg_replace('/(?:_id|Id)$/', '', $column));
+            $role = $roles[Str::camel($matches[1])] ?? Str::snake($matches[1]);
+            $owner = Str::studly($matches[1]);
+            $relation = $relations[$role] ?? (in_array($owner, $resources, true) ? "belongsTo {$owner}" : null);
+            if ($relation === null) {
+                continue;
+            }
+
+            $relations[$role] = $relation;
             unset($fields[$column]);
-            $relations[$role] ??= 'belongsTo '.$owner;
+            if (str_starts_with($relation, 'belongsTo ')) {
+                $foreignKeys[Str::snake($role).'_id'] = $field;
+            }
         }
 
-        foreach (array_keys($relations) as $role) {
-            unset($fields["{$role}_id"], $fields[Str::camel($role).'Id']);
-        }
-
-        $entity = ['fields' => $fields];
+        $entity = ['fields' => $fields === [] ? [] : $fields + $foreignKeys];
         if ($relations !== []) {
             $entity['relations'] = $relations;
         }
@@ -350,22 +361,6 @@ final class OpenApiConverter
         }
 
         return ['type' => $this->columnType($definition) === 'uuid' ? 'uuid' : 'string', 'primary' => true];
-    }
-
-    /**
-     * post_id or postId next to a Post resource.
-     *
-     * @param  array<string, string>  $resources
-     */
-    private function foreignKeyOwner(string $column, array $resources): ?string
-    {
-        if (! preg_match('/^(.+?)(?:_id|Id)$/', $column, $matches)) {
-            return null;
-        }
-
-        $entity = Str::studly($matches[1]);
-
-        return in_array($entity, $resources, true) ? $entity : null;
     }
 
     /**

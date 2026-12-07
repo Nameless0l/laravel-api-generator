@@ -185,7 +185,7 @@ class McpToolGenerator extends AbstractGenerator
             /** @var RelationshipDefinition $relation */
             if ($relation->requiresForeignKey()) {
                 $type = $relation->getForeignKeyPhpType() === 'int' ? 'integer' : 'string';
-                $lines[] = "'{$relation->getForeignKeyName()}' => \$schema->{$type}()".self::presence(false, $update).',';
+                $lines[] = "'{$relation->getForeignKeyName()}' => \$schema->{$type}()".self::presence($relation->nullable, $update).',';
             }
         }
 

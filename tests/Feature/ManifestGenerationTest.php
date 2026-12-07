@@ -245,4 +245,22 @@ class ManifestGenerationTest extends GeneratorTestCase
         $this->assertStringNotContainsString('excerpt', (string) file_get_contents($this->firstMigrationFor('tickets')));
         $this->assertStringContainsString("'excerpt'", (string) file_get_contents(base_path(self::MODEL)));
     }
+
+    #[Test]
+    public function a_definition_recorded_with_the_field_of_a_foreign_key_writes_its_column_once(): void
+    {
+        $manifest = $this->manifest();
+        $manifest->define(new EntityDefinition(
+            'Ticket',
+            collect([new FieldDefinition('title', 'string'), new FieldDefinition('project_id', 'bigint', nullable: true)]),
+            collect([new RelationshipDefinition('manyToOne', 'Project', 'project')])
+        ));
+        $manifest->save();
+
+        Artisan::call('make:fullapi', ['name' => 'Ticket', '--only' => 'Migration']);
+        $migration = (string) file_get_contents($this->firstMigrationFor('tickets'));
+
+        $this->assertStringContainsString("foreignId('project_id')->nullable()", $migration);
+        $this->assertStringNotContainsString('bigInteger', $migration);
+    }
 }

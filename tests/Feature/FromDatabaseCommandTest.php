@@ -127,4 +127,22 @@ class FromDatabaseCommandTest extends GeneratorTestCase
         $this->assertFileExists(app_path('Models/Category.php'));
         $this->assertFileDoesNotExist(app_path('Models/Post.php'));
     }
+
+    #[Test]
+    public function a_nullable_foreign_key_column_gives_an_optional_relation(): void
+    {
+        Schema::table('posts', fn (Blueprint $table) => $table->foreignId('tag_id')->nullable()->constrained('tags'));
+
+        /** @var PendingCommand $command */
+        $command = $this->artisan('make:fullapi', ['--from-database' => true, '--with-migrations' => true]);
+        $command->run();
+
+        $request = (string) file_get_contents(app_path('Http/Requests/StorePostRequest.php'));
+        $this->assertStringContainsString("'category_id' => 'required|integer|exists:categories,id',", $request);
+        $this->assertStringContainsString("'tag_id' => 'nullable|integer|exists:tags,id',", $request);
+        $this->assertStringContainsString(
+            "\$table->foreignId('tag_id')->nullable()->constrained('tags')->nullOnDelete();",
+            (string) file_get_contents($this->firstMigrationFor('posts'))
+        );
+    }
 }

@@ -38,13 +38,13 @@ final readonly class EntityDefinition
     }
 
     /**
-     * Fields the entity already has are left out.
+     * Columns the entity already has, foreign keys included, are left out.
      *
      * @param  Collection<int, FieldDefinition>  $fields
      */
     public function withFields(Collection $fields): self
     {
-        $known = $this->fields->pluck('name')->all();
+        $known = $this->getFillableFields();
         $added = $fields
             ->reject(fn (FieldDefinition $field) => in_array($field->name, $known, true))
             ->map(fn (FieldDefinition $field) => $field->asAdded());

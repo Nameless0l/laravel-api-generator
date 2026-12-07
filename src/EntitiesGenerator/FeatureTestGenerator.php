@@ -92,6 +92,7 @@ class FeatureTestGenerator extends AbstractGenerator
                 : "\n{$indent}\$this->assertDatabaseHas('{$definition->getTableName()}', ['{$pk}' => \${$lower}->getKey(), '{$patched->name}' => {$this->sampleValue($patched)}]);",
             'patchedColumns' => implode(', ', array_map(fn (string $column) => "'{$column}'", array_filter([$patched?->name, 'updated_at']))),
             'softDeleteTests' => $definition->hasSoftDeletes() ? $this->generateSoftDeleteTests($definition) : '',
+            'requiredFieldsTest' => $this->requiresInput($definition) ? $this->generateRequiredFieldsTest($definition) : '',
             'filterField' => collect($definition->getFilterableColumns())->first(fn (string $column) => $column !== $pk) ?? $pk,
             'primaryKey' => $pk,
             'sortAssertion' => $definition->usesJsonApi()
@@ -176,6 +177,40 @@ PHPUNIT;
             '{plural}' => $definition->getPluralName(),
             '{table}' => $definition->getTableName(),
             '{pk}' => $definition->getPrimaryKeyName(),
+            '{actingAs}' => $definition->hasAuth() ? '$this->actingAs($this->user)->' : '',
+        ]);
+    }
+
+    private function requiresInput(EntityDefinition $definition): bool
+    {
+        return $definition->relationships->contains(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey() && ! $rel->nullable)
+            || $definition->fields->contains(fn (FieldDefinition $field) => in_array('required', [...$field->getDerivedRules(), ...$field->validationRules], true));
+    }
+
+    private function generateRequiredFieldsTest(EntityDefinition $definition): string
+    {
+        $template = $definition->usesPest() ? <<<'PEST'
+
+
+it('validates required fields on create', function () {
+    $response = {actingAs}$this->postJson('/api/{plural}', []);
+
+    $response->assertStatus(422);
+});
+PEST : <<<'PHPUNIT'
+
+
+    public function test_create_{lower}_validates_required_fields(): void
+    {
+        $response = {actingAs}$this->postJson('/api/{plural}', []);
+
+        $response->assertStatus(422);
+    }
+PHPUNIT;
+
+        return strtr($template, [
+            '{lower}' => $definition->getNameLower(),
+            '{plural}' => $definition->getPluralName(),
             '{actingAs}' => $definition->hasAuth() ? '$this->actingAs($this->user)->' : '',
         ]);
     }

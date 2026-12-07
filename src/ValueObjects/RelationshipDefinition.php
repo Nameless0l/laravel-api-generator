@@ -18,7 +18,8 @@ final readonly class RelationshipDefinition
         public ?string $pivotTable = null,
         public ?string $morphName = null,
         public ?string $relatedKey = null,
-        public ?string $relatedKeyType = null
+        public ?string $relatedKeyType = null,
+        public bool $nullable = false
     ) {
         $this->validateType($type);
         $this->validateRelatedModel($relatedModel);
@@ -26,7 +27,7 @@ final readonly class RelationshipDefinition
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, string|true>
      */
     public function toArray(): array
     {
@@ -40,7 +41,8 @@ final readonly class RelationshipDefinition
             'morphName' => $this->morphName,
             'relatedKey' => $this->relatedKey,
             'relatedKeyType' => $this->relatedKeyType,
-        ], fn (?string $value) => $value !== null);
+            'nullable' => $this->nullable ?: null,
+        ], fn (string|true|null $value) => $value !== null);
     }
 
     /**
@@ -71,7 +73,13 @@ final readonly class RelationshipDefinition
             $value('morphName'),
             $value('relatedKey'),
             $value('relatedKeyType'),
+            ($data['nullable'] ?? false) === true,
         );
+    }
+
+    public function asNullable(): self
+    {
+        return new self($this->type, $this->relatedModel, $this->role, $this->foreignKey, $this->localKey, $this->pivotTable, $this->morphName, $this->relatedKey, $this->relatedKeyType, nullable: true);
     }
 
     private function validateType(string $type): void

@@ -184,9 +184,13 @@ class SchemaParser
             ));
         }
 
-        return EntitySorter::sortByDependencies(
-            RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($entities))
+        [$entities, $warnings] = RelationshipSynthesizer::absorbForeignKeyFields(
+            RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($entities)),
+            $source
         );
+        array_push($this->warnings, ...$warnings);
+
+        return EntitySorter::sortByDependencies($entities);
     }
 
     /**

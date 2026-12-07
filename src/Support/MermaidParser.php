@@ -448,9 +448,12 @@ class MermaidParser
             ));
         }
 
-        return EntitySorter::sortByDependencies(
-            RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($definitions))
+        [$definitions] = RelationshipSynthesizer::absorbForeignKeyFields(
+            RelationshipSynthesizer::resolveRelatedKeys(RelationshipSynthesizer::addInverses($definitions)),
+            $source
         );
+
+        return EntitySorter::sortByDependencies($definitions);
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────

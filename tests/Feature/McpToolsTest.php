@@ -135,6 +135,23 @@ class McpToolsTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function the_parent_of_a_nullable_field_is_an_optional_property(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema([
+            'Owner' => ['fields' => ['name' => 'string']],
+            'Ticket' => ['mcp' => true, 'fields' => ['subject' => 'string', 'owner_id' => 'bigint nullable'], 'relations' => ['owner' => 'belongsTo Owner']],
+        ])]);
+
+        foreach (['Create' => '', 'Update' => 'sometimes|'] as $action => $sometimes) {
+            $tool = $this->tool('Ticket', "{$action}TicketTool");
+            $this->assertParses($tool);
+            $this->assertStringContainsString("'owner_id' => '{$sometimes}nullable|integer|exists:owners,id',", $tool);
+            $this->assertStringContainsString("'owner_id' => \$schema->integer()->nullable(),", $tool);
+            $this->assertSame(2, substr_count($tool, "'owner_id'"));
+        }
+    }
+
+    #[Test]
     public function an_update_leaves_its_own_row_out_of_the_unique_rules(): void
     {
         Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => ['code' => 'string primary', 'slug' => 'string unique']]])]);
