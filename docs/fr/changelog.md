@@ -10,7 +10,7 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
-### À paraître
+### 4.3.1 - 28 décembre 2026
 
 - Corrigé : les clés étrangères et les tables pivot suivent le type exact de la clé référencée, donc les clés primaires `integer`, `bigint` et `id: uuid` se migrent sur MySQL. Voir [Clés primaires personnalisées](/fr/guide/relationships#les-cles-primaires-personnalisees-se-propagent).
 - Corrigé : les modèles reçoivent les `foreignKey`, `pivotTable` et `name` de morph que vous déclarez, ainsi que les colonnes que trouve `--from-database`, comme `created_by`. Voir [Noms personnalisés](/fr/guide/relationships#noms-personnalises).
@@ -160,6 +160,11 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.5.1 - 28 décembre 2026
+
+- Corrigé : une entité générée avant le package 4.1 garde les clés étrangères et les tables pivot qui ont leur propre nom quand elle est régénérée.
+- Le skill d'agent fourni et la validation des schémas décrivent les [noms personnalisés](/fr/guide/relationships#noms-personnalises) d'une relation.
 
 ### 1.5.0 - 28 décembre 2026
 

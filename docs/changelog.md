@@ -10,7 +10,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
-### Unreleased
+### 4.3.1 - December 28, 2026
 
 - Fixed: foreign keys and pivot tables follow the exact type of the key they reference, so `integer`, `bigint` and `id: uuid` primary keys migrate on MySQL. See [Custom primary keys](/guide/relationships#custom-primary-keys-propagate).
 - Fixed: the models receive the `foreignKey`, `pivotTable` and morph `name` you declare, and the columns `--from-database` finds, such as `created_by`. See [Custom names](/guide/relationships#custom-names).
@@ -160,6 +160,11 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.5.1 - December 28, 2026
+
+- Fixed: an entity generated before package 4.1 keeps the foreign keys and pivot tables that have their own name when it is regenerated.
+- The bundled agent skill and the schema validation describe the [custom names](/guide/relationships#custom-names) of a relation.
 
 ### 1.5.0 - December 28, 2026
 
