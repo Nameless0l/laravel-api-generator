@@ -77,13 +77,13 @@ class UnitTestGenerator extends AbstractGenerator
     {
         $args = $definition->fields->map(function (FieldDefinition $field) {
             $value = $field->isEnum()
-                ? "'".($field->getEnumValues()[0] ?? 'test')."'"
+                ? var_export($field->getEnumValues()[0] ?? 'test', true)
                 : match ($field->type) {
-                    'string' => "'test_{$field->name}'",
-                    'text' => "'Test text'",
-                    'integer', 'int', 'bigint' => '1',
+                    'string' => "'{$field->shorten("test_{$field->name}")}'",
+                    'text' => "'{$field->shorten('Test text')}'",
+                    'integer', 'int', 'bigint' => $field->getSampleNumber(),
                     'boolean', 'bool' => 'true',
-                    'float', 'decimal' => $field->getPhpType() === 'string' ? "'10.50'" : '10.50',
+                    'float', 'decimal' => $field->getPhpType() === 'string' ? "'{$field->getSampleNumber()}'" : $field->getSampleNumber(),
                     'json' => "['key' => 'value']",
                     'date', 'datetime', 'timestamp' => "'2025-01-01 00:00:00'",
                     'time' => "'10:30:00'",

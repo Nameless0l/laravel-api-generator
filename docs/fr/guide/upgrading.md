@@ -165,3 +165,11 @@ php artisan make:fullapi Invoice --only=Resource
 ```
 
 Cela ne fait qu'ajouter des champs aux réponses. Si une clé doit rester privée, comme le propriétaire d'un enregistrement, retirez sa ligne de la resource.
+
+## Après la 4.4
+
+Régénérer une entité écrite par la 4.4 ou une version antérieure peut changer ces fichiers :
+
+- **Sa relation avec elle-même devient facultative.** La request accepte une ligne sans `parent_id`, alors que la colonne existante est toujours `NOT NULL`. Rendez-la nullable dans une migration à vous, comme montré [plus haut](#apres-la-4-2).
+- **Son `morphTo` suit les clés de ses parents.** Seules les nouvelles bases reçoivent la colonne `uuid` ou texte. Sur une table existante, modifiez `commentable_id` vous-même.
+- **Depuis une base, ses requests sont plus strictes.** Elles refusent ce que la colonne ne peut pas contenir, et une valeur déjà prise dans une colonne unique. Un `tinyint(1)` de MySQL passe d'entier à booléen : l'API répond `true` au lieu de `1`. Vérifiez les clients qui le lisent.

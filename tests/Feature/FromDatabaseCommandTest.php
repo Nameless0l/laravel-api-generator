@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
+use nameless\CodeGenerator\Support\DatabaseIntrospector;
 use PHPUnit\Framework\Attributes\Test;
 
 class FromDatabaseCommandTest extends GeneratorTestCase
@@ -59,6 +60,25 @@ class FromDatabaseCommandTest extends GeneratorTestCase
         File::delete((array) glob(database_path('migrations/*_to_posts_table.php')));
 
         parent::tearDown();
+    }
+
+    #[Test]
+    public function it_reads_sizes_booleans_and_unique_indexes(): void
+    {
+        Schema::getConnection()->statement('create table places (id integer primary key autoincrement, code varchar(5) not null, city varchar(120) not null, country char(2) not null, budget decimal(12,4) not null, open tinyint(1) not null)');
+        Schema::table('places', function (Blueprint $table) {
+            $table->unique('code');
+            $table->unique(['city', 'country']);
+        });
+
+        $columns = collect(app(DatabaseIntrospector::class)->describeTable('places')['columns'])->keyBy('name');
+        Schema::drop('places');
+
+        $this->assertSame(['name' => 'code', 'type' => 'string', 'nullable' => false, 'unique' => true, 'rules' => ['max:5'], 'enum' => []], $columns['code']);
+        $this->assertSame(['max:120'], $columns['city']['rules']);
+        $this->assertFalse($columns['city']['unique']);
+        $this->assertSame(['between:-99999999.9999,99999999.9999'], $columns['budget']['rules']);
+        $this->assertSame('boolean', $columns['open']['type']);
     }
 
     #[Test]

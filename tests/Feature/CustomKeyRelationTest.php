@@ -168,6 +168,43 @@ class CustomKeyRelationTest extends TestCase
         $this->assertSame(['id', 'name', 'created_at', 'updated_at'], $keys[1]);
     }
 
+    /**
+     * @return array<string, array{array<int, string>, string}>
+     */
+    public static function morphParents(): array
+    {
+        return [
+            'automatic ids' => [['string'], "nullableMorphs('commentable')"],
+            'uuids' => [['uuid primary', 'uuid primary'], "nullableUuidMorphs('commentable')"],
+            'a code' => [['string primary'], "string('commentable_id')->nullable()"],
+            'an id and a uuid' => [['string', 'uuid primary'], "string('commentable_id')->nullable()"],
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $keys
+     */
+    #[Test]
+    #[DataProvider('morphParents')]
+    public function a_morph_to_holds_the_keys_of_its_parents(array $keys, string $column): void
+    {
+        $entities = ['Comment' => ['fields' => ['body' => 'text'], 'relations' => ['commentable' => 'morphTo']]];
+        foreach ($keys as $index => $key) {
+            $entities[['Post', 'Video'][$index]] = ['fields' => ['ref' => $key], 'relations' => ['comments' => 'morphMany Comment']];
+        }
+
+        $this->assertStringContainsString($column, $this->planned($entities, '_create_comments_table.php'));
+    }
+
+    #[Test]
+    public function a_relation_to_the_same_entity_is_optional(): void
+    {
+        $entities = ['Folder' => ['fields' => ['name' => 'string'], 'relations' => ['parent' => 'belongsTo Folder']]];
+
+        $this->assertStringContainsString("foreignId('parent_id')->nullable()", $this->planned($entities, '_create_folders_table.php'));
+        $this->assertStringContainsString("'parent_id' => null", $this->planned($entities, 'FolderFactory.php'));
+    }
+
     #[Test]
     public function a_morph_to_with_its_own_name_passes_its_columns(): void
     {

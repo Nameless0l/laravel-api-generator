@@ -10,6 +10,13 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### À paraître
+
+- [`--from-database`](/fr/guide/from-database) lit les tailles, les index uniques et les colonnes enum, et prend un `tinyint(1)` de MySQL pour un booléen.
+- Un avertissement `field_may_be_absent` nomme un champ que les requêtes peuvent omettre alors que sa colonne est `NOT NULL`.
+- Une relation d'une entité avec elle-même est facultative, un `morphTo` suit les clés `uuid` ou texte de ses parents, et les diagrammes Mermaid gardent leurs parents facultatifs.
+- Les tests et les factories générés respectent les longueurs et les bornes déclarées. Voir [Après la 4.4](/fr/guide/upgrading#apres-la-4-4).
+
 ### 4.4.0 - 28 décembre 2026
 
 - Les réponses donnent la clé étrangère de chaque `belongsTo` : un client relit le `customer_id` qu'il a envoyé. Régénérez la resource d'une entité existante pour l'obtenir. Voir [Clés étrangères dans les réponses](/fr/guide/relationships#cles-etrangeres-dans-les-reponses).

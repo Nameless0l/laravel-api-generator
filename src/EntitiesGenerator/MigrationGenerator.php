@@ -140,7 +140,8 @@ class MigrationGenerator extends AbstractGenerator
         }
 
         if ($field->isEnum()) {
-            $values = "'".implode("', '", $field->getEnumValues())."'";
+            // Laravel puts these values between quotes without escaping them.
+            $values = implode(', ', array_map(fn (string $value) => var_export(str_replace("'", "''", $value), true), $field->getEnumValues()));
 
             return "\$table->enum('{$field->name}', [{$values}]){$modifiers};";
         }
@@ -167,6 +168,19 @@ class MigrationGenerator extends AbstractGenerator
             "            \$table->foreign('{$column}')->references('{$rel->relatedKey}')->on('{$table}')->{$onDelete}();";
     }
 
+    private static function morphDefinition(RelationshipDefinition $rel): string
+    {
+        $name = $rel->getMorphName();
+
+        return match ($rel->relatedKeyType) {
+            'uuid' => "            \$table->nullableUuidMorphs('{$name}');",
+            'string' => "            \$table->string('{$name}_type')->nullable();\n".
+                "            \$table->string('{$name}_id')->nullable();\n".
+                "            \$table->index(['{$name}_type', '{$name}_id']);",
+            default => "            \$table->nullableMorphs('{$name}');",
+        };
+    }
+
     private function generateForeignKeys(EntityDefinition $definition): string
     {
         $foreignKeys = $definition->relationships
@@ -176,7 +190,7 @@ class MigrationGenerator extends AbstractGenerator
 
         $morphs = $definition->relationships
             ->filter(fn (RelationshipDefinition $rel) => $rel->type === 'morphTo')
-            ->map(fn (RelationshipDefinition $rel) => "            \$table->nullableMorphs('{$rel->getMorphName()}');")
+            ->map(fn (RelationshipDefinition $rel) => self::morphDefinition($rel))
             ->toArray();
 
         return implode("\n", array_merge($foreignKeys, $morphs));

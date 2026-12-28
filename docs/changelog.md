@@ -10,6 +10,13 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### Unreleased
+
+- [`--from-database`](/guide/from-database) reads the sizes, the unique indexes and the enum columns, and takes a MySQL `tinyint(1)` for a boolean.
+- A `field_may_be_absent` warning names a field that requests may leave out while its column is `NOT NULL`.
+- A relation of an entity with itself is optional, a `morphTo` follows the `uuid` or string keys of its parents, and Mermaid diagrams keep their optional parents.
+- The generated tests and factories fit the declared lengths and bounds. See [After 4.4](/guide/upgrading#after-4-4).
+
 ### 4.4.0 - December 28, 2026
 
 - The responses give the foreign key of each `belongsTo`: a client reads back the `customer_id` it sent. Regenerate the resource of an existing entity to get it. See [Foreign keys in the responses](/guide/relationships#foreign-keys-in-the-responses).

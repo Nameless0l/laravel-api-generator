@@ -240,9 +240,9 @@ class MermaidParser
 
         match (true) {
             $leftMany && $rightMany => $this->addManyToMany($left, $right, $label),
-            $rightMany => $this->addOneToMany($left, $right, $label),
-            $leftMany => $this->addManyToOne($left, $right, $label),
-            default => $this->addOneToOne($left, $right, $label),
+            $rightMany => $this->addOneToMany($left, $right, $label, $this->isOptional($cardLeft)),
+            $leftMany => $this->addManyToOne($left, $right, $label, $this->isOptional($cardRight)),
+            default => $this->addOneToOne($left, $right, $label, $this->isOptional($cardLeft)),
         };
     }
 
@@ -285,16 +285,18 @@ class MermaidParser
                 $right = $this->normalizeErName($m[5]);
                 $leftMany = str_contains($m[2], '}');
                 $rightMany = str_contains($m[4], '{');
+                $leftOptional = str_contains($m[2], 'o');
+                $rightOptional = str_contains($m[4], 'o');
 
                 $this->ensureEntity($left);
                 $this->ensureEntity($right);
 
                 match (true) {
                     $leftMany && $rightMany => $this->addManyToMany($left, $right, ''),
-                    $rightMany => $this->addOneToMany($left, $right, ''),
-                    $leftMany => $this->addManyToOne($left, $right, ''),
+                    $rightMany => $this->addOneToMany($left, $right, '', $leftOptional),
+                    $leftMany => $this->addManyToOne($left, $right, '', $rightOptional),
                     // one-to-one: the left entity has one right entity, whose table gets the FK
-                    default => $this->addOneToOne($left, $right, ''),
+                    default => $this->addOneToOne($left, $right, '', $leftOptional),
                 };
             }
         }
@@ -358,15 +360,15 @@ class MermaidParser
         );
     }
 
-    private function addOneToMany(string $one, string $many, string $label): void
+    private function addOneToMany(string $one, string $many, string $label, bool $optional = false): void
     {
         $this->addRelation($one, 'oneToMany', $many, $label !== '' ? $label : Str::camel(Str::plural($many)));
-        $this->addRelation($many, 'manyToOne', $one, Str::camel($one));
+        $this->addRelation($many, 'manyToOne', $one, Str::camel($one), $optional);
     }
 
-    private function addManyToOne(string $many, string $one, string $label): void
+    private function addManyToOne(string $many, string $one, string $label, bool $optional = false): void
     {
-        $this->addRelation($many, 'manyToOne', $one, $label !== '' ? $label : Str::camel($one));
+        $this->addRelation($many, 'manyToOne', $one, $label !== '' ? $label : Str::camel($one), $optional);
         $this->addRelation($one, 'oneToMany', $many, Str::camel(Str::plural($many)));
     }
 
@@ -376,12 +378,15 @@ class MermaidParser
         $this->addRelation($b, 'manyToMany', $a, Str::camel(Str::plural($a)));
     }
 
-    private function addOneToOne(string $owner, string $target, string $label): void
+    private function addOneToOne(string $owner, string $target, string $label, bool $optional = false): void
     {
         $this->addRelation($owner, 'oneToOne', $target, $label !== '' ? $label : Str::camel($target));
+        if ($optional) {
+            $this->addRelation($target, 'manyToOne', $owner, Str::camel($owner), true);
+        }
     }
 
-    private function addRelation(string $entityName, string $type, string $relatedModel, string $role): void
+    private function addRelation(string $entityName, string $type, string $relatedModel, string $role, bool $nullable = false): void
     {
         $role = Str::camel(preg_replace('/[^a-zA-Z0-9]+/', '_', trim($role)) ?? $role);
         if ($role === '') {
@@ -397,7 +402,8 @@ class MermaidParser
         $this->entities[$entityName]['relations'][] = new RelationshipDefinition(
             type: $type,
             relatedModel: $relatedModel,
-            role: $role
+            role: $role,
+            nullable: $nullable
         );
     }
 
@@ -484,6 +490,11 @@ class MermaidParser
     private function normalizeErName(string $name): string
     {
         return Str::studly(Str::singular(strtolower($name)));
+    }
+
+    private function isOptional(string $cardinality): bool
+    {
+        return preg_match('/^0\s*\.\.\s*1$/', trim($cardinality)) === 1;
     }
 
     private function isMany(string $cardinality): bool

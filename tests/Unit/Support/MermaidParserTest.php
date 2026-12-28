@@ -9,6 +9,7 @@ use nameless\CodeGenerator\Support\MermaidParser;
 use nameless\CodeGenerator\Tests\TestCase;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class MermaidParserTest extends TestCase
@@ -248,5 +249,45 @@ class MermaidParserTest extends TestCase
         $first = $entities->first();
         $this->assertNotNull($first);
         $this->assertSame('User', $first->name);
+    }
+
+    /**
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function parents(): array
+    {
+        $er = "erDiagram\n    CLIENT %s BILL : has\n    CLIENT {\n        string name\n    }\n    BILL {\n        string number\n    }";
+        $class = "classDiagram\n    Client %s Bill\n    class Client {\n        +string name\n    }\n    class Bill {\n        +string number\n    }";
+
+        return [
+            'zero or one to many' => [$er, '|o--o{', true],
+            'one to many' => [$er, '||--o{', false],
+            'zero or one to one' => [$er, '|o--||', true],
+            'one to zero or one' => [$er, '||--o|', false],
+            'class, 0..1 to many' => [$class, '"0..1" --> "*"', true],
+            'class, 1 to many' => [$class, '"1" --> "*"', false],
+            'class, 0..1 to one' => [$class, '"0..1" --> "1"', true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('parents')]
+    public function a_parent_is_optional_when_its_side_says_so(string $diagram, string $arrow, bool $optional): void
+    {
+        $bill = $this->parser->parse(sprintf($diagram, $arrow))->firstWhere('name', 'Bill');
+        $this->assertInstanceOf(EntityDefinition::class, $bill);
+        $client = $bill->relationships->firstWhere('type', 'manyToOne');
+
+        $this->assertSame('client', $client?->role);
+        $this->assertSame($optional, $client->nullable);
+    }
+
+    #[Test]
+    public function an_optional_parent_on_the_right_side_is_read_too(): void
+    {
+        $diagram = "erDiagram\n    BILL }o--o| CLIENT : of\n    CLIENT {\n        string name\n    }\n    BILL {\n        string number\n    }";
+        $bill = $this->parser->parse($diagram)->firstWhere('name', 'Bill');
+
+        $this->assertTrue($bill?->relationships->firstWhere('type', 'manyToOne')?->nullable);
     }
 }

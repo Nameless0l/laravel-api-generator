@@ -48,7 +48,7 @@ erDiagram
 
 Both `erDiagram` and `classDiagram` are supported:
 
-- **Cardinalities** (`||--o{`, `"1" --> "*"`) become the right Eloquent relations **on both sides**: the inverse and its FK column are [synthesized](/guide/relationships#declare-one-side-get-both)
+- **Cardinalities** (`||--o{`, `"1" --> "*"`) become the right Eloquent relations **on both sides**, with an optional parent for `|o--o{` and `"0..1" --> "*"`: the inverse and its FK column are [synthesized](/guide/relationships#declare-one-side-get-both)
 - **Compositions / aggregations** (`*--`, `o--`) become `hasMany`
 - **`UK` markers** become unique fields with the matching validation rule
 - **`deleted_at`** columns enable soft deletes (trait + restore/force-delete endpoints)
