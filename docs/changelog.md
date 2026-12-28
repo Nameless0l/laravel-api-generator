@@ -10,6 +10,10 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### Unreleased
+
+- The responses give the foreign key of each `belongsTo`: a client reads back the `customer_id` it sent. Regenerate the resource of an existing entity to get it. See [Foreign keys in the responses](/guide/relationships#foreign-keys-in-the-responses).
+
 ### 4.3.2 - December 28, 2026
 
 - Fixed: a date sent in a declared `date_format`, such as `d/m/Y`, is stored as the right day. Day and month were swapped, or the API answered 500. Regenerate the DTO, and check the dates already saved: see [After 4.3.1](/guide/upgrading#after-4-3-1).

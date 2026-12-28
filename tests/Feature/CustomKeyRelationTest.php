@@ -148,6 +148,27 @@ class CustomKeyRelationTest extends TestCase
     }
 
     #[Test]
+    public function the_resource_gives_the_foreign_keys_the_requests_take(): void
+    {
+        $entities = [
+            'Shelf' => ['fields' => ['uuid' => 'uuid primary']],
+            'Reader' => ['fields' => ['name' => 'string']],
+            'Tag' => ['fields' => ['name' => 'string']],
+            'Book' => ['fields' => ['title' => 'string', 'reader_id' => 'bigint nullable'], 'relations' => [
+                'shelf' => 'belongsTo Shelf',
+                'borrower' => ['type' => 'belongsTo', 'model' => 'Reader', 'foreignKey' => 'reader_id'],
+                'tags' => 'belongsToMany Tag',
+            ]],
+        ];
+
+        preg_match_all("/'(\w+)' => /", $this->planned($entities, 'BookResource.php'), $keys);
+        $this->assertSame(['id', 'title', 'shelf_uuid', 'reader_id', 'created_at', 'updated_at'], $keys[1]);
+
+        preg_match_all("/'(\w+)' => /", $this->planned($entities, 'ReaderResource.php'), $keys);
+        $this->assertSame(['id', 'name', 'created_at', 'updated_at'], $keys[1]);
+    }
+
+    #[Test]
     public function a_morph_to_with_its_own_name_passes_its_columns(): void
     {
         $entities = fn (string|array $relation) => ['Remark' => ['fields' => ['body' => 'text'], 'relations' => ['subject' => $relation]]];

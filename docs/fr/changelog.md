@@ -10,6 +10,10 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### À paraître
+
+- Les réponses donnent la clé étrangère de chaque `belongsTo` : un client relit le `customer_id` qu'il a envoyé. Régénérez la resource d'une entité existante pour l'obtenir. Voir [Clés étrangères dans les réponses](/fr/guide/relationships#cles-etrangeres-dans-les-reponses).
+
 ### 4.3.2 - 28 décembre 2026
 
 - Corrigé : une date envoyée dans un `date_format` déclaré, comme `d/m/Y`, est enregistrée au bon jour. Le jour et le mois étaient inversés, ou l'API répondait 500. Régénérez le DTO et vérifiez les dates déjà enregistrées : voir [Après la 4.3.1](/fr/guide/upgrading#apres-la-4-3-1).

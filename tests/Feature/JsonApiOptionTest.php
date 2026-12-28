@@ -6,6 +6,11 @@ namespace nameless\CodeGenerator\Tests\Feature;
 
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 use Illuminate\Testing\PendingCommand;
+use nameless\CodeGenerator\EntitiesGenerator\ResourceGenerator;
+use nameless\CodeGenerator\Support\WorkspaceFactory;
+use nameless\CodeGenerator\ValueObjects\EntityDefinition;
+use nameless\CodeGenerator\ValueObjects\FieldDefinition;
+use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
 use PHPUnit\Framework\Attributes\Test;
 
 class JsonApiOptionTest extends GeneratorTestCase
@@ -58,6 +63,27 @@ class JsonApiOptionTest extends GeneratorTestCase
         $resource = (string) file_get_contents(app_path('Http/Resources/GadgetResource.php'));
         $this->assertStringContainsString('extends JsonResource', $resource);
         $this->assertStringNotContainsString('JsonApiResource', $resource);
+    }
+
+    #[Test]
+    public function a_json_api_resource_gives_a_parent_as_a_relationship(): void
+    {
+        if (! class_exists(JsonApiResource::class)) {
+            $this->markTestSkipped('JsonApiResource requires Laravel 12.45+.');
+        }
+
+        $definition = new EntityDefinition(
+            'Gadget',
+            collect([new FieldDefinition('name', 'string')]),
+            collect([new RelationshipDefinition('manyToOne', 'Maker', 'maker')]),
+            options: ['json_api' => true]
+        );
+        $workspace = app(WorkspaceFactory::class)->make();
+        app(ResourceGenerator::class)->render($definition, $workspace);
+        $resource = $workspace->get(app_path('Http/Resources/GadgetResource.php'));
+
+        $this->assertStringContainsString("'maker',", $resource);
+        $this->assertStringNotContainsString('maker_id', $resource);
     }
 
     #[Test]

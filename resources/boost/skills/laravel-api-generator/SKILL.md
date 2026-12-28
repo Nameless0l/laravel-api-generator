@@ -72,7 +72,7 @@ entities:
 - Types: `string`, `text`, `integer`, `bigint`, `float`, `decimal`, `boolean`, `json`, `date`, `datetime`, `timestamp`, `time`, `uuid`, or `enum(a,b)` written without spaces.
 - Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A `|` inside the pattern of a `regex` does not cut it. A date can declare its `date_format` (`d/m/Y`), and the API stores the right day.
 - `primary` replaces the auto-increment `id` with that column.
-- Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added.
+- Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added. The requests take the foreign key and the responses give it back, except in a JSON:API resource (`?include=category`).
 - A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`.
 - Mapping form of a relation, for custom names: `borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }`, `pivotTable` on a `belongsToMany`, `name` on a morph relation.
 - Entity options: `soft_deletes`, `query_builder`, `pest`, `json_api`, `mcp`. Under `options`, they apply to every entity.
