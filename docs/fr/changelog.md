@@ -10,7 +10,7 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
-### À paraître
+### 4.4.0 - 28 décembre 2026
 
 - Les réponses donnent la clé étrangère de chaque `belongsTo` : un client relit le `customer_id` qu'il a envoyé. Régénérez la resource d'une entité existante pour l'obtenir. Voir [Clés étrangères dans les réponses](/fr/guide/relationships#cles-etrangeres-dans-les-reponses).
 
@@ -168,6 +168,10 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.5.3 - 28 décembre 2026
+
+- Le skill d'agent fourni indique que les réponses donnent les clés étrangères, comme le fait le package 4.4.
 
 ### 1.5.2 - 28 décembre 2026
 

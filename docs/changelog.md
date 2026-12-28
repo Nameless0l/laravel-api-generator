@@ -10,7 +10,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
-### Unreleased
+### 4.4.0 - December 28, 2026
 
 - The responses give the foreign key of each `belongsTo`: a client reads back the `customer_id` it sent. Regenerate the resource of an existing entity to get it. See [Foreign keys in the responses](/guide/relationships#foreign-keys-in-the-responses).
 
@@ -168,6 +168,10 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.5.3 - December 28, 2026
+
+- The bundled agent skill says that the responses give the foreign keys, as package 4.4 does.
 
 ### 1.5.2 - December 28, 2026
 
