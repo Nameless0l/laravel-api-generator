@@ -152,6 +152,11 @@ final readonly class RelationshipDefinition
         return Str::snake($this->role).'_'.($this->relatedKey ?? 'id');
     }
 
+    public static function defaultPivotTable(string $modelA, string $modelB): string
+    {
+        return collect([Str::snake($modelA), Str::snake($modelB)])->sort()->implode('_');
+    }
+
     /**
      * The columns the relation adds to the table of its entity.
      *
@@ -166,16 +171,32 @@ final readonly class RelationshipDefinition
         };
     }
 
+    /**
+     * A declared key may be named id too, `id: uuid primary` for example.
+     */
     public function referencesCustomKey(): bool
     {
-        return $this->relatedKey !== null && $this->relatedKey !== 'id';
+        return $this->relatedKey !== null && ($this->relatedKey !== 'id' || $this->relatedKeyType !== null);
+    }
+
+    /**
+     * The type of the column that holds the key of the related model. MySQL
+     * wants the exact type of that key, signed or not.
+     */
+    public function getForeignKeyColumnType(): string
+    {
+        return match (true) {
+            ! $this->referencesCustomKey() => 'foreignId',
+            in_array($this->relatedKeyType, ['integer', 'int'], true) => 'integer',
+            $this->relatedKeyType === 'bigint' => 'bigInteger',
+            in_array($this->relatedKeyType, ['uuid', 'UUID'], true) => 'uuid',
+            default => 'string',
+        };
     }
 
     public function getForeignKeyPhpType(): string
     {
-        return $this->referencesCustomKey() && ! in_array($this->relatedKeyType, ['integer', 'int', 'bigint'], true)
-            ? 'string'
-            : 'int';
+        return in_array($this->getForeignKeyColumnType(), ['uuid', 'string'], true) ? 'string' : 'int';
     }
 
     public function getMethodName(): string

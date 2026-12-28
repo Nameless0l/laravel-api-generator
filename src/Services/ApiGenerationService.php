@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use nameless\CodeGenerator\Contracts\ApiGenerationServiceInterface;
 use nameless\CodeGenerator\Contracts\GeneratorInterface;
+use nameless\CodeGenerator\EntitiesGenerator\MigrationGenerator;
 use nameless\CodeGenerator\Exceptions\CodeGeneratorException;
 use nameless\CodeGenerator\Support\PhpImports;
 use nameless\CodeGenerator\Support\StubLoader;
@@ -92,7 +93,7 @@ class ApiGenerationService implements ApiGenerationServiceInterface
             foreach ($definition->getRelationshipsByType('manyToMany') as $relation) {
                 /** @var RelationshipDefinition $relation */
                 $pivotTable = $relation->pivotTable
-                    ?? $this->defaultPivotTableName($definition->name, $relation->relatedModel);
+                    ?? RelationshipDefinition::defaultPivotTable($definition->name, $relation->relatedModel);
 
                 if (isset($seen[$pivotTable])) {
                     continue;
@@ -103,7 +104,7 @@ class ApiGenerationService implements ApiGenerationServiceInterface
                     continue;
                 }
 
-                $created[] = $this->createPivotMigration($pivotTable, $definition->name, $relation->relatedModel, $target);
+                $created[] = $this->createPivotMigration($pivotTable, $definition, $relation, $target);
             }
         }
 
@@ -114,21 +115,32 @@ class ApiGenerationService implements ApiGenerationServiceInterface
         return $created;
     }
 
-    private function defaultPivotTableName(string $modelA, string $modelB): string
+    private function createPivotMigration(string $pivotTable, EntityDefinition $owner, RelationshipDefinition $relation, Workspace $workspace): string
     {
-        return collect([Str::snake($modelA), Str::snake($modelB)])->sort()->implode('_');
-    }
+        $primary = $owner->getPrimaryField();
+        $back = new RelationshipDefinition(
+            'manyToMany',
+            $owner->name,
+            $owner->getNameCamel(),
+            relatedKey: $primary?->name,
+            relatedKeyType: $primary?->getKeyColumnType()
+        );
 
-    private function createPivotMigration(string $pivotTable, string $modelA, string $modelB, Workspace $workspace): string
-    {
-        [$first, $second] = collect([Str::snake($modelA), Str::snake($modelB)])->sort()->values()->all();
+        [$first, $second] = collect([$back, $relation])
+            ->sortBy(fn (RelationshipDefinition $side) => Str::snake($side->relatedModel))
+            ->values()
+            ->all();
+        $columnA = Str::snake($first->relatedModel).'_'.($first->relatedKey ?? 'id');
+        $columnB = Str::snake($second->relatedModel).'_'.($second->relatedKey ?? 'id');
 
+        // The tables feed the stubs published before 4.3.1
         $content = $this->stubLoader->load('migration.pivot', [
             'pivotTable' => $pivotTable,
-            'columnA' => "{$first}_id",
-            'columnB' => "{$second}_id",
-            'tableA' => Str::plural($first),
-            'tableB' => Str::plural($second),
+            'foreignKeys' => MigrationGenerator::foreignKeyDefinition($first, $columnA)."\n".MigrationGenerator::foreignKeyDefinition($second, $columnB),
+            'columnA' => $columnA,
+            'columnB' => $columnB,
+            'tableA' => Str::plural(Str::snake($first->relatedModel)),
+            'tableB' => Str::plural(Str::snake($second->relatedModel)),
         ]);
 
         $path = database_path("migrations/{$workspace->migrationTimestamp()}_create_{$pivotTable}_table.php");

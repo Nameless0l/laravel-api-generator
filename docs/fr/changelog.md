@@ -10,6 +10,11 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### À paraître
+
+- Corrigé : les clés étrangères et les tables pivot suivent le type exact de la clé référencée, donc les clés primaires `integer`, `bigint` et `id: uuid` se migrent sur MySQL. Voir [Clés primaires personnalisées](/fr/guide/relationships#les-cles-primaires-personnalisees-se-propagent).
+- Corrigé : les modèles reçoivent les `foreignKey`, `pivotTable` et `name` de morph que vous déclarez, ainsi que les colonnes que trouve `--from-database`, comme `created_by`. Voir [Noms personnalisés](/fr/guide/relationships#noms-personnalises).
+
 ### 4.3.0 - 28 décembre 2026
 
 - `rules` s'ajoute aux règles du type au lieu de les remplacer : `rules: 'min:0'` sur un entier valide `required|integer|min:0`. Voir [Règles de validation](/fr/guide/schema-files#regles-de-validation).

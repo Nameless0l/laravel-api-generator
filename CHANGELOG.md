@@ -5,6 +5,19 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Stubs: `migration.pivot` has a `{{foreignKeys}}` placeholder with the two columns of the pivot table and their constraints. A stub published earlier still works with the default keys. Publish it again to use a custom primary key on either side.
+
+### Fixed
+- **A foreign key has the type of the key it references.** It was always unsigned toward an `integer` or a `bigint` primary key, which is signed, and MySQL refused the table (error 3780). It now follows it: `integer` or `bigInteger`.
+- **A primary key named `id` is followed like any other.** With `id: uuid primary`, or an OpenAPI spec with uuid ids, the children got a `foreignId` and an `integer` rule: MySQL refused the table, and the API refused every parent on SQLite. The column, the rules, the DTO and the PHPDoc now follow the type of the key.
+- Pivot tables follow the primary keys of both sides, in the name and in the type of their columns (`tag_uuid`). They always held `foreignId` columns named `*_id`.
+- **The models receive the names you declare.** `borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }` created the column `reader_id`, while `borrower()` looked for `borrower_id` and always answered `null`. The method is now `belongsTo(Reader::class, 'reader_id')`. A `belongsToMany` receives its `pivotTable` and a `morphTo` its `name` in the same way. What Eloquent guesses on its own stays out of the code.
+- A `foreignKey` declared on a `hasMany` or a `hasOne` names the column of the child, which took the default name.
+- `--from-database` passes the column to the relations that need it: `createdBy()` for a `created_by` column, and the `hasMany` of a `parent_id` tree, which failed with "no such column".
+
 ## [4.3.0] - 2026-12-28
 
 Regenerating an entity written by 4.2 or earlier makes its requests stricter and leaves its table as it is: see [After 4.2](https://nameless0l.github.io/laravel-api-generator/guide/upgrading#after-4-2).

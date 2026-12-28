@@ -74,6 +74,7 @@ entities:
 - `primary` replaces the auto-increment `id` with that column.
 - Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added.
 - A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`.
+- Mapping form of a relation, for custom names: `borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }`, `pivotTable` on a `belongsToMany`, `name` on a morph relation.
 - Entity options: `soft_deletes`, `query_builder`, `pest`, `json_api`, `mcp`. Under `options`, they apply to every entity.
 - JSON Schema of this file, for validation: `vendor/nameless/laravel-api-generator/resources/schema/api-schema.json`.
 

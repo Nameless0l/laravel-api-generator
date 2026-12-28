@@ -129,7 +129,7 @@
             "relatedModel": { "type": "string" },
             "foreignKey": { "type": "string" },
             "pivotTable": { "type": "string" },
-            "name": { "type": "string", "description": "Morph name for morphOne and morphMany." }
+            "name": { "type": "string", "description": "Morph name for morphTo, morphOne and morphMany." }
           },
           "additionalProperties": false,
           "if": { "properties": { "type": { "const": "morphTo" } } },

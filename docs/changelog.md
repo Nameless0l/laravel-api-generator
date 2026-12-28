@@ -10,6 +10,11 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### Unreleased
+
+- Fixed: foreign keys and pivot tables follow the exact type of the key they reference, so `integer`, `bigint` and `id: uuid` primary keys migrate on MySQL. See [Custom primary keys](/guide/relationships#custom-primary-keys-propagate).
+- Fixed: the models receive the `foreignKey`, `pivotTable` and morph `name` you declare, and the columns `--from-database` finds, such as `created_by`. See [Custom names](/guide/relationships#custom-names).
+
 ### 4.3.0 - December 28, 2026
 
 - `rules` adds to the rules of the type instead of replacing them: `rules: 'min:0'` on an integer validates `required|integer|min:0`. See [Validation rules](/guide/schema-files#validation-rules).

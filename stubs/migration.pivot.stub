@@ -9,8 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('{{pivotTable}}', function (Blueprint $table) {
-            $table->foreignId('{{columnA}}')->constrained('{{tableA}}')->cascadeOnDelete();
-            $table->foreignId('{{columnB}}')->constrained('{{tableB}}')->cascadeOnDelete();
+{{foreignKeys}}
             $table->primary(['{{columnA}}', '{{columnB}}']);
             $table->timestamps();
         });
