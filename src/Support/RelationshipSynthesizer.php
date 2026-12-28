@@ -171,7 +171,7 @@ class RelationshipSynthesizer
         return $entities->map(function (EntityDefinition $entity) use ($byName) {
             $changed = false;
             $relationships = $entity->relationships->map(function (RelationshipDefinition $rel) use ($byName, &$changed) {
-                if (! $rel->requiresForeignKey() || $rel->relatedKey !== null) {
+                if (! in_array($rel->type, ['manyToOne', 'manyToMany'], true) || $rel->relatedKey !== null) {
                     return $rel;
                 }
 
@@ -183,7 +183,7 @@ class RelationshipSynthesizer
 
                 $changed = true;
 
-                return $rel->with(['relatedKey' => $primaryField->name, 'relatedKeyType' => $primaryField->type]);
+                return $rel->with(['relatedKey' => $primaryField->name, 'relatedKeyType' => $primaryField->getKeyColumnType()]);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;
@@ -210,12 +210,14 @@ class RelationshipSynthesizer
             'manyToOne' => new RelationshipDefinition(
                 type: 'oneToMany',
                 relatedModel: $owner,
-                role: Str::camel(Str::plural($owner))
+                role: Str::camel(Str::plural($owner)),
+                foreignKey: $relation->foreignKey
             ),
             'oneToMany', 'oneToOne' => new RelationshipDefinition(
                 type: 'manyToOne',
                 relatedModel: $owner,
-                role: Str::camel($owner)
+                role: Str::camel($owner),
+                foreignKey: $relation->foreignKey
             ),
             'manyToMany' => new RelationshipDefinition(
                 type: 'manyToMany',

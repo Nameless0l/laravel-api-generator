@@ -150,28 +150,29 @@ class MigrationGenerator extends AbstractGenerator
         return "\$table->{$field->getDatabaseType()}({$arguments}){$modifiers};";
     }
 
+    /**
+     * The lines that create a column with the key of the related model.
+     */
+    public static function foreignKeyDefinition(RelationshipDefinition $rel, string $column): string
+    {
+        $type = $rel->getForeignKeyColumnType();
+        $table = Str::plural(Str::snake($rel->relatedModel));
+        [$nullable, $onDelete] = $rel->nullable ? ['->nullable()', 'nullOnDelete'] : ['', 'cascadeOnDelete'];
+
+        if ($type === 'foreignId') {
+            return "            \$table->foreignId('{$column}'){$nullable}->constrained('{$table}')->{$onDelete}();";
+        }
+
+        return "            \$table->{$type}('{$column}'){$nullable};\n".
+            "            \$table->foreign('{$column}')->references('{$rel->relatedKey}')->on('{$table}')->{$onDelete}();";
+    }
+
     private function generateForeignKeys(EntityDefinition $definition): string
     {
         $foreignKeys = $definition->relationships
             ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey())
-            ->map(function (RelationshipDefinition $rel) {
-                $fk = $rel->getForeignKeyName();
-                $relatedTable = Str::plural(Str::snake($rel->relatedModel));
-                [$nullable, $onDelete] = $rel->nullable ? ['->nullable()', 'nullOnDelete'] : ['', 'cascadeOnDelete'];
-
-                if ($rel->referencesCustomKey()) {
-                    $columnType = match ($rel->relatedKeyType) {
-                        'uuid', 'UUID' => 'uuid',
-                        'integer', 'int', 'bigint' => 'unsignedBigInteger',
-                        default => 'string',
-                    };
-
-                    return "            \$table->{$columnType}('{$fk}'){$nullable};\n".
-                        "            \$table->foreign('{$fk}')->references('{$rel->relatedKey}')->on('{$relatedTable}')->{$onDelete}();";
-                }
-
-                return "            \$table->foreignId('{$fk}'){$nullable}->constrained('{$relatedTable}')->{$onDelete}();";
-            })->toArray();
+            ->map(fn (RelationshipDefinition $rel) => self::foreignKeyDefinition($rel, $rel->getForeignKeyName()))
+            ->toArray();
 
         $morphs = $definition->relationships
             ->filter(fn (RelationshipDefinition $rel) => $rel->type === 'morphTo')

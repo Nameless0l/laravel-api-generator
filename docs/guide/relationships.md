@@ -35,6 +35,24 @@ Entities are generated **parents-first** so migrations run in foreign-key-safe o
 
 A `belongsTo` is required, and its foreign key cascades: deleting the parent deletes its children. To make it optional, declare that foreign key as a nullable field. See [Optional parents](/guide/schema-files#optional-parents).
 
+## Custom names
+
+Write a relation as a mapping to choose the name of its foreign key, pivot table or morph columns:
+
+```yaml
+Rental:
+  relations:
+    borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }
+Shelf:
+  relations:
+    stickers: { type: belongsToMany, model: Sticker, pivotTable: shelf_labels }
+Remark:
+  relations:
+    subject: { type: morphTo, name: remarkable }
+```
+
+The migration and the model both use it: `borrower()` returns `$this->belongsTo(Reader::class, 'reader_id')`. A `foreignKey` on a `hasMany` or a `hasOne` names the column of the child.
+
 ## Polymorphic relations
 
 Schema files support `morphTo`, `morphOne` and `morphMany`:
@@ -59,7 +77,7 @@ The relation writes both columns, so a field named `commentable_id` or `commenta
 
 ## Custom primary keys propagate
 
-When a related entity uses a [custom primary key](/guide/field-types#custom-primary-keys), every incoming relation follows: FK name (`country_code`), column type, `->references('code')` and the `exists:countries,code` validation rule.
+When a related entity uses a [custom primary key](/guide/field-types#custom-primary-keys), every incoming relation follows: FK name (`country_code`), column type, `->references('code')` and the `exists:countries,code` validation rule. The column has the exact type of the key, which MySQL requires, and a key named `id` (`id: uuid primary`) is followed too. A pivot table follows the keys of both sides.
 
 ## JSON mode (`class_data.json`)
 

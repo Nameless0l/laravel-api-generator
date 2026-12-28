@@ -174,6 +174,15 @@ final readonly class FieldDefinition
     }
 
     /**
+     * The type a relation records for this key: that of its column, so an
+     * integer too large for 32 bits is a bigint.
+     */
+    public function getKeyColumnType(): string
+    {
+        return $this->getDatabaseType() === 'bigInteger' ? 'bigint' : $this->type;
+    }
+
+    /**
      * What follows the name of the column in its migration, empty for the default size.
      *
      * @return array<int, int>

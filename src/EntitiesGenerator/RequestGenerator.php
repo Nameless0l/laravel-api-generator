@@ -126,11 +126,10 @@ class RequestGenerator extends AbstractGenerator
                 $fk = $rel->getForeignKeyName();
                 $table = Str::plural(Str::snake($rel->relatedModel));
                 $column = $rel->relatedKey ?? 'id';
-                $type = match (true) {
-                    ! $rel->referencesCustomKey() => 'integer',
-                    in_array($rel->relatedKeyType, ['integer', 'int', 'bigint'], true) => 'integer',
-                    in_array($rel->relatedKeyType, ['uuid', 'UUID'], true) => 'uuid',
-                    default => 'string',
+                $type = match ($rel->getForeignKeyColumnType()) {
+                    'uuid' => 'uuid',
+                    'string' => 'string',
+                    default => 'integer',
                 };
 
                 $presence = $rel->nullable ? 'nullable' : 'required';

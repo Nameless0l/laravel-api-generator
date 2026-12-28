@@ -147,7 +147,8 @@ class DatabaseIntrospector
                 $entities[$relation->relatedModel]['relations'][] = new RelationshipDefinition(
                     type: 'oneToMany',
                     relatedModel: $childName,
-                    role: $role
+                    role: $role,
+                    foreignKey: $relation->foreignKey
                 );
             }
         }

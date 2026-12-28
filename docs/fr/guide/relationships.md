@@ -35,6 +35,24 @@ Les entités sont générées **parents d'abord**, pour que les migrations s'ex�
 
 Un `belongsTo` est obligatoire, et sa clé étrangère agit en cascade : supprimer le parent supprime ses enfants. Pour le rendre facultatif, déclarez cette clé étrangère comme un champ nullable. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
 
+## Noms personnalisés
+
+Écrivez une relation sous forme de mapping pour choisir le nom de sa clé étrangère, de sa table pivot ou de ses colonnes de morph :
+
+```yaml
+Rental:
+  relations:
+    borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }
+Shelf:
+  relations:
+    stickers: { type: belongsToMany, model: Sticker, pivotTable: shelf_labels }
+Remark:
+  relations:
+    subject: { type: morphTo, name: remarkable }
+```
+
+La migration et le modèle l'utilisent tous les deux : `borrower()` renvoie `$this->belongsTo(Reader::class, 'reader_id')`. Un `foreignKey` sur un `hasMany` ou un `hasOne` nomme la colonne de l'enfant.
+
 ## Relations polymorphiques
 
 Les fichiers de schéma supportent `morphTo`, `morphOne` et `morphMany` :
@@ -59,7 +77,7 @@ La relation écrit les deux colonnes, donc un champ nommé `commentable_id` ou `
 
 ## Les clés primaires personnalisées se propagent
 
-Quand une entité liée utilise une [clé primaire personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), chaque relation entrante suit : nom de la FK (`country_code`), type de colonne, `->references('code')` et la règle de validation `exists:countries,code`.
+Quand une entité liée utilise une [clé primaire personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), chaque relation entrante suit : nom de la FK (`country_code`), type de colonne, `->references('code')` et la règle de validation `exists:countries,code`. La colonne a exactement le type de la clé, comme MySQL l'exige, et une clé nommée `id` (`id: uuid primary`) est suivie aussi. Une table pivot suit les clés des deux côtés.
 
 ## Mode JSON (`class_data.json`)
 

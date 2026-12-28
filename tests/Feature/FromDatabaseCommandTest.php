@@ -101,6 +101,30 @@ class FromDatabaseCommandTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function the_relations_keep_the_names_of_their_columns(): void
+    {
+        Schema::table('categories', function (Blueprint $table) {
+            $table->foreignId('parent_id')->nullable()->constrained('categories');
+        });
+        Schema::table('posts', function (Blueprint $table) {
+            $table->foreignId('created_by')->nullable()->constrained('users');
+        });
+
+        /** @var PendingCommand $command */
+        $command = $this->artisan('make:fullapi', ['--from-database' => true]);
+        $command->run();
+
+        $post = (string) file_get_contents(app_path('Models/Post.php'));
+        $this->assertStringContainsString("belongsTo(User::class, 'created_by')", $post);
+        $this->assertStringContainsString('belongsTo(Category::class);', $post);
+        $this->assertStringContainsString('belongsToMany(Tag::class);', $post);
+
+        $category = (string) file_get_contents(app_path('Models/Category.php'));
+        $this->assertStringContainsString("hasMany(Category::class, 'parent_id')", $category);
+        $this->assertStringContainsString('hasMany(Post::class);', $category);
+    }
+
+    #[Test]
     public function it_skips_migrations_and_the_users_table_by_default(): void
     {
         /** @var PendingCommand $result */

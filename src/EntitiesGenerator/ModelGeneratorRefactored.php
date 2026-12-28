@@ -134,7 +134,10 @@ class ModelGeneratorRefactored extends AbstractGenerator
         $signature = "    public function {$relationship->getMethodName()}(): ".Str::studly($eloquentMethod);
 
         if ($relationship->type === 'morphTo') {
-            return "{$signature}\n    {\n        return \$this->morphTo();\n    }";
+            $morph = $relationship->getMorphName();
+            $arguments = $morph === Str::snake($relationship->getMethodName()) ? '' : "__FUNCTION__, '{$morph}_type', '{$morph}_id'";
+
+            return "{$signature}\n    {\n        return \$this->morphTo({$arguments});\n    }";
         }
 
         $arguments = "{$relationship->relatedModel}::class";
@@ -143,10 +146,15 @@ class ModelGeneratorRefactored extends AbstractGenerator
             $arguments .= ", '{$relationship->getMorphName()}'";
         }
 
-        // Eloquent guesses owner_id, or owner_<key> with a custom primary key
-        $guessedKey = Str::snake($owner->name).'_'.$owner->getPrimaryKeyName();
-        if (in_array($relationship->type, ['oneToMany', 'oneToOne'], true) && $relationship->foreignKey !== null && $relationship->foreignKey !== $guessedKey) {
-            $arguments .= ", '{$relationship->foreignKey}'";
+        // What Eloquent guesses is left out
+        [$name, $guessed] = match ($relationship->type) {
+            'oneToMany', 'oneToOne' => [$relationship->foreignKey, Str::snake($owner->name).'_'.$owner->getPrimaryKeyName()],
+            'manyToOne' => [$relationship->getForeignKeyName(), Str::snake($relationship->getMethodName()).'_'.($relationship->relatedKey ?? 'id')],
+            'manyToMany' => [$relationship->pivotTable, RelationshipDefinition::defaultPivotTable($owner->name, $relationship->relatedModel)],
+            default => [null, null],
+        };
+        if ($name !== null && $name !== $guessed) {
+            $arguments .= ", '{$name}'";
         }
 
         return "{$signature}\n    {\n        return \$this->{$eloquentMethod}({$arguments});\n    }";
