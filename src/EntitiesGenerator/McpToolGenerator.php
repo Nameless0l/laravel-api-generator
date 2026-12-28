@@ -92,7 +92,9 @@ class McpToolGenerator extends AbstractGenerator
      */
     public static function schemaLine(FieldDefinition $field, string $entity, bool $update): string
     {
+        $formats = $field->getDateFormats();
         $type = match (true) {
+            ! in_array($formats, [[], ['Y-m-d']], true) => 'string()->description('.var_export('Format: '.implode(' or ', $formats), true).')',
             $field->isEnum() => "string()->enum(array_column({$field->getEnumClass($entity)}::cases(), 'value'))",
             in_array($field->type, ['integer', 'int', 'bigint'], true) => 'integer()',
             in_array($field->type, ['float', 'decimal'], true) => 'number()',

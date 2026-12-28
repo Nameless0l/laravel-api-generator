@@ -321,7 +321,7 @@ class EntityEvolutionService
         $content = $content === null ? null : $this->insertBefore(
             $content,
             '/^([ \t]*)provided: array_keys\(\$data\)/m',
-            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType(), $f->type))
+            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType(), $f))
         );
 
         if ($content === null) {
@@ -330,7 +330,7 @@ class EntityEvolutionService
             return;
         }
 
-        $workspace->put($path, $content, 'DTO', $entity);
+        $workspace->put($path, DTOGenerator::withDateReader($content, $fields), 'DTO', $entity);
         $this->changed[] = $path;
     }
 
