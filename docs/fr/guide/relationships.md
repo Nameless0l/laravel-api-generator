@@ -35,6 +35,16 @@ Les entités sont générées **parents d'abord**, pour que les migrations s'ex�
 
 Un `belongsTo` est obligatoire, et sa clé étrangère agit en cascade : supprimer le parent supprime ses enfants. Pour le rendre facultatif, déclarez cette clé étrangère comme un champ nullable. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
 
+## Clés étrangères dans les réponses
+
+La resource liste la clé de chaque `belongsTo`, sous le nom que prennent les requests :
+
+```json
+{ "data": { "id": 1, "number": "F-001", "customer_id": 7, "created_at": "...", "updated_at": "..." } }
+```
+
+Un parent facultatif non renseigné donne `null`. Une [resource JSON:API](/fr/guide/schema-files#options) ne liste pas les clés, car le format les exclut des attributs : lisez le parent avec `?include=customer`. Laravel a besoin d'une resource JSON:API sur le parent aussi, donc activez `json_api` dans les `options` globales.
+
 ## Noms personnalisés
 
 Écrivez une relation sous forme de mapping pour choisir le nom de sa clé étrangère, de sa table pivot ou de ses colonnes de morph :

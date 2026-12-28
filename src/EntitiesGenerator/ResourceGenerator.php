@@ -59,12 +59,21 @@ class ResourceGenerator extends AbstractGenerator
             $fields[] = "            '{$field->name}' => \$this->{$field->name},";
         });
 
+        foreach ($definition->relationships as $relation) {
+            if ($relation->requiresForeignKey()) {
+                $fields[] = "            '{$relation->getForeignKeyName()}' => \$this->{$relation->getForeignKeyName()},";
+            }
+        }
+
         $fields[] = "            'created_at' => \$this->created_at,";
         $fields[] = "            'updated_at' => \$this->updated_at,";
 
         return ltrim(implode("\n", $fields));
     }
 
+    /**
+     * JSON:API keeps foreign keys out of the attributes: the relationships give them.
+     */
     private function generateJsonApiAttributes(EntityDefinition $definition): string
     {
         $names = $definition->fields

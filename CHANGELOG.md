@@ -5,6 +5,11 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-28
+
+### Added
+- **The responses give the foreign keys.** A client sent `customer_id` and could not read it back. The generated resource now lists the key of each `belongsTo`, under the name the requests take, on the API and in the MCP tools. Resources already generated do not change until you regenerate them: see [After 4.3.2](https://nameless0l.github.io/laravel-api-generator/guide/upgrading#after-4-3-2). JSON:API resources stay as they are, because the format keeps foreign keys out of the attributes: read the parent with `?include=customer`, which needs a JSON:API resource on the parent too.
+
 ## [4.3.2] - 2026-12-28
 
 ### Fixed

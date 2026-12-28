@@ -155,3 +155,13 @@ php artisan make:fullapi Invoice --only=DTO
 ```
 
 **Les dates déjà enregistrées ne sont pas corrigées.** Quand le jour était inférieur ou égal à 12, le jour et le mois ont été inversés : `05/04/2026` a été enregistré comme `2026-05-04`. Au-delà de 12, l'API répondait 500 et n'enregistrait rien. Comparez les dates enregistrées à leur source avant de les modifier, car celles écrites par un seeder ou par votre propre code sont justes.
+
+## Après la 4.3.2
+
+Une resource générée liste les [clés étrangères](/fr/guide/relationships#cles-etrangeres-dans-les-reponses) de son entité. Les resources existantes ne changent pas d'elles-mêmes. Régénérez celles que vous voulez, ou ajoutez la ligne à la main si vous les avez modifiées :
+
+```bash
+php artisan make:fullapi Invoice --only=Resource
+```
+
+Cela ne fait qu'ajouter des champs aux réponses. Si une clé doit rester privée, comme le propriétaire d'un enregistrement, retirez sa ligne de la resource.

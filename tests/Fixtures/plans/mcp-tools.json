@@ -186,7 +186,7 @@
         "kind": "Resource",
         "entity": "Ticket",
         "action": "create",
-        "content": "<?php\n\nnamespace App\\Http\\Resources;\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Http\\Resources\\Json\\JsonResource;\n\nclass TicketResource extends JsonResource\n{\n    /**\n     * Transform the resource into an array.\n     *\n     * @return array<string, mixed>\n     */\n    public function toArray(Request $request): array\n    {\n        return [\n            'id' => $this->id,\n            'code' => $this->code,\n            'subject' => $this->subject,\n            'priority' => $this->priority,\n            'due_on' => $this->due_on,\n            'meta' => $this->meta,\n            'created_at' => $this->created_at,\n            'updated_at' => $this->updated_at,\n        ];\n    }\n}\n"
+        "content": "<?php\n\nnamespace App\\Http\\Resources;\n\nuse Illuminate\\Http\\Request;\nuse Illuminate\\Http\\Resources\\Json\\JsonResource;\n\nclass TicketResource extends JsonResource\n{\n    /**\n     * Transform the resource into an array.\n     *\n     * @return array<string, mixed>\n     */\n    public function toArray(Request $request): array\n    {\n        return [\n            'id' => $this->id,\n            'code' => $this->code,\n            'subject' => $this->subject,\n            'priority' => $this->priority,\n            'due_on' => $this->due_on,\n            'meta' => $this->meta,\n            'owner_id' => $this->owner_id,\n            'created_at' => $this->created_at,\n            'updated_at' => $this->updated_at,\n        ];\n    }\n}\n"
     },
     {
         "path": "app/Policies/TicketPolicy.php",

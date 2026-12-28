@@ -116,7 +116,7 @@ The versions after 4.2 write stricter requests and size the columns. Three thing
 
 **Its requests refuse more.** Declared `rules` replaced the rules of the type, and now [add to them](/guide/schema-files#validation-rules): `rules: 'min:0'` on an integer gave `min:0`, and gives `required|integer|min:0`. Add `sometimes` to your rules when clients may leave out a field that has a default. The rules of an enum field, which 4.2 ignored, apply too. A `decimal` is validated against [its column](/guide/field-types#column-sizes): `price: decimal` answers 422 above 999999.99. Declare a larger `max` to widen the rule and the column.
 
-**Its model, resource and DTO may change.** A parent that declares a `hasOne` loses the `hasMany` that 4.2 added for the same child. A foreign key that was also a field leaves the JSON resource, which does not list the keys of the relations: add it there if your clients read it. The DTO holds a `decimal` of [more than 14 digits](/guide/field-types#column-sizes) as a `string`.
+**Its model, resource and DTO may change.** A parent that declares a `hasOne` loses the `hasMany` that 4.2 added for the same child. With 4.3, a foreign key that was also a field leaves the JSON resource. It is back [after 4.3.2](#after-4-3-2). The DTO holds a `decimal` of [more than 14 digits](/guide/field-types#column-sizes) as a `string`.
 
 **Its table stays as it is.** Laravel runs a migration once, so the new sizes of a regenerated create migration only reach new databases. Change the columns of an existing table in a migration of your own:
 
@@ -155,3 +155,13 @@ php artisan make:fullapi Invoice --only=DTO
 ```
 
 **The dates already saved are not corrected.** When the day was 12 or less, day and month were swapped: `05/04/2026` was stored as `2026-05-04`. When it was above 12, the API answered 500 and saved nothing. Compare the stored dates with their source before you change them, because dates written by a seeder or by your own code are right.
+
+## After 4.3.2
+
+A generated resource lists the [foreign keys](/guide/relationships#foreign-keys-in-the-responses) of its entity. Existing resources do not change on their own. Regenerate the ones you want, or add the line by hand if you edited them:
+
+```bash
+php artisan make:fullapi Invoice --only=Resource
+```
+
+This only adds fields to the responses. If a key must stay private, such as the owner of a record, remove its line from the resource.

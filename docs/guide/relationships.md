@@ -35,6 +35,16 @@ Entities are generated **parents-first** so migrations run in foreign-key-safe o
 
 A `belongsTo` is required, and its foreign key cascades: deleting the parent deletes its children. To make it optional, declare that foreign key as a nullable field. See [Optional parents](/guide/schema-files#optional-parents).
 
+## Foreign keys in the responses
+
+The resource lists the key of each `belongsTo`, under the name the requests take:
+
+```json
+{ "data": { "id": 1, "number": "F-001", "customer_id": 7, "created_at": "...", "updated_at": "..." } }
+```
+
+An optional parent that is not set gives `null`. A [JSON:API resource](/guide/schema-files#options) does not list the keys, because the format keeps them out of the attributes: read the parent with `?include=customer`. Laravel needs a JSON:API resource on the parent too, so set `json_api` under the global `options`.
+
 ## Custom names
 
 Write a relation as a mapping to choose the name of its foreign key, pivot table or morph columns:
