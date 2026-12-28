@@ -98,12 +98,5 @@ class {{modelName}}ControllerTest extends TestCase
 
         $response->assertStatus(204);
         {{deleteAssertion}}
-    }{{softDeleteTests}}
-
-    public function test_create_{{modelNameLower}}_validates_required_fields(): void
-    {
-        $response = {{actingAs}}$this->postJson('/api/{{pluralName}}', []);
-
-        $response->assertStatus(422);
-    }
+    }{{softDeleteTests}}{{requiredFieldsTest}}
 }

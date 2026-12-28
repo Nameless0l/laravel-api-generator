@@ -114,6 +114,74 @@ class McpToolsTest extends GeneratorTestCase
     }
 
     #[Test]
+    public function the_tools_validate_with_the_declared_rules_too(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => [
+            'country' => ['type' => 'string', 'rules' => ['regex:/^(FR|CM)$/']],
+            'points' => ['type' => 'integer', 'rules' => 'min:0'],
+            'price' => 'decimal',
+            'state' => ['enum' => ['open', 'closed'], 'rules' => 'not_in:closed'],
+        ]]])]);
+
+        $create = $this->tool('Ticket', 'CreateTicketTool');
+        $this->assertParses($create);
+        $this->assertStringContainsString("'country' => ['required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $create);
+        $this->assertStringContainsString("'points' => 'required|integer|min:0',", $create);
+        $this->assertStringContainsString("'price' => 'required|numeric|between:-999999.99,999999.99',", $create);
+        $this->assertStringContainsString("'state' => ['required', Rule::enum(TicketState::class), 'not_in:closed'],", $create);
+
+        $update = $this->tool('Ticket', 'UpdateTicketTool');
+        $this->assertParses($update);
+        $this->assertStringContainsString("'country' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(FR|CM)$/'],", $update);
+        $this->assertStringContainsString("'points' => 'sometimes|required|integer|min:0',", $update);
+        $this->assertStringContainsString("'price' => 'sometimes|required|numeric|between:-999999.99,999999.99',", $update);
+    }
+
+    #[Test]
+    public function a_property_is_required_when_its_rule_is(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema([
+            'Owner' => ['fields' => ['name' => 'string']],
+            'Ticket' => ['mcp' => true, 'relations' => ['owner' => 'belongsTo Owner'], 'fields' => [
+                'subject' => 'string',
+                'views' => ['type' => 'integer', 'default' => 0, 'rules' => 'sometimes|min:0'],
+                'note' => 'text nullable',
+                'code' => ['type' => 'string', 'nullable' => true, 'rules' => 'required'],
+            ]],
+        ])]);
+
+        $create = $this->tool('Ticket', 'CreateTicketTool');
+        $this->assertStringContainsString("'owner_id' => \$schema->integer()->required(),", $create);
+        $this->assertStringContainsString("'subject' => \$schema->string()->required(),", $create);
+        $this->assertStringContainsString("'views' => \$schema->integer(),", $create);
+        $this->assertStringContainsString("'note' => \$schema->string()->nullable(),", $create);
+        $this->assertStringContainsString("'code' => \$schema->string()->required(),", $create);
+
+        $update = $this->tool('Ticket', 'UpdateTicketTool');
+        $this->assertStringContainsString("'owner_id' => \$schema->integer(),", $update);
+        $this->assertStringContainsString("'views' => \$schema->integer(),", $update);
+        $this->assertStringContainsString("'note' => \$schema->string()->nullable(),", $update);
+        $this->assertStringContainsString("'code' => \$schema->string(),", $update);
+    }
+
+    #[Test]
+    public function the_parent_of_a_nullable_field_is_an_optional_property(): void
+    {
+        Artisan::call('make:fullapi', ['--schema' => $this->schema([
+            'Owner' => ['fields' => ['name' => 'string']],
+            'Ticket' => ['mcp' => true, 'fields' => ['subject' => 'string', 'owner_id' => 'bigint nullable'], 'relations' => ['owner' => 'belongsTo Owner']],
+        ])]);
+
+        foreach (['Create' => '', 'Update' => 'sometimes|'] as $action => $sometimes) {
+            $tool = $this->tool('Ticket', "{$action}TicketTool");
+            $this->assertParses($tool);
+            $this->assertStringContainsString("'owner_id' => '{$sometimes}nullable|integer|exists:owners,id',", $tool);
+            $this->assertStringContainsString("'owner_id' => \$schema->integer()->nullable(),", $tool);
+            $this->assertSame(2, substr_count($tool, "'owner_id'"));
+        }
+    }
+
+    #[Test]
     public function an_update_leaves_its_own_row_out_of_the_unique_rules(): void
     {
         Artisan::call('make:fullapi', ['--schema' => $this->schema(['Ticket' => ['mcp' => true, 'fields' => ['code' => 'string primary', 'slug' => 'string unique']]])]);

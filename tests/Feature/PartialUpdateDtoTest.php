@@ -7,14 +7,17 @@ namespace nameless\CodeGenerator\Tests\Feature;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use nameless\CodeGenerator\EntitiesGenerator\DTOGenerator;
 use nameless\CodeGenerator\EntitiesGenerator\RequestGenerator;
 use nameless\CodeGenerator\EntitiesGenerator\ServiceGenerator;
+use nameless\CodeGenerator\EntitiesGenerator\UnitTestGenerator;
 use nameless\CodeGenerator\Exceptions\CodeGeneratorException;
 use nameless\CodeGenerator\Support\StubLoader;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class PartialUpdateDtoTest extends GeneratorTestCase
@@ -42,6 +45,8 @@ class PartialUpdateDtoTest extends GeneratorTestCase
             new FieldDefinition(name: 'pages', type: 'integer', nullable: true),
             new FieldDefinition(name: 'meta', type: 'json', nullable: true),
             new FieldDefinition(name: 'issued_on', type: 'date', nullable: true),
+            new FieldDefinition(name: 'price', type: 'decimal', nullable: true),
+            new FieldDefinition(name: 'budget', type: 'decimal', nullable: true, validationRules: ['decimal:0,8', 'max:21000000']),
         ];
 
         if ($extraField !== '') {
@@ -56,7 +61,7 @@ class PartialUpdateDtoTest extends GeneratorTestCase
     {
         $dto = $this->newDto(title: 'Guide', pages: 3);
 
-        $this->assertSame(['title' => 'Guide', 'subtitle' => null, 'pages' => 3, 'meta' => null, 'issued_on' => null], $dto->toArray());
+        $this->assertSame(['title' => 'Guide', 'subtitle' => null, 'pages' => 3, 'meta' => null, 'issued_on' => null, 'price' => null, 'budget' => null], $dto->toArray());
     }
 
     #[Test]
@@ -75,6 +80,42 @@ class PartialUpdateDtoTest extends GeneratorTestCase
     public function a_numeric_date_reaches_the_dto_as_a_string(): void
     {
         $this->assertSame(['issued_on' => '20250101'], $this->dto('Update', 'PATCH', '/leaflets/1', ['issued_on' => 20250101])->toArray());
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @param  array<string, mixed>  $saved
+     */
+    #[Test]
+    #[DataProvider('decimals')]
+    public function a_decimal_keeps_every_digit_of_its_column(array $sent, array $saved): void
+    {
+        $this->assertSame($saved, $this->dto('Update', 'PATCH', '/leaflets/1', $sent)->toArray());
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function decimals(): array
+    {
+        return [
+            'a text' => [['budget' => '12345678.12345678'], ['budget' => '12345678.12345678']],
+            'a number' => [['budget' => 12345678.12345678], ['budget' => '12345678.12345678']],
+            'a whole number' => [['budget' => 20999999], ['budget' => '20999999']],
+            'nothing' => [['budget' => null], ['budget' => null]],
+            'a column of 8 digits' => [['price' => '12.5'], ['price' => 12.5]],
+        ];
+    }
+
+    #[Test]
+    public function the_generated_unit_test_builds_the_dto_under_strict_types(): void
+    {
+        (new UnitTestGenerator(app(StubLoader::class)))->generate($this->leaflet());
+        $arguments = Str::betweenFirst((string) file_get_contents(base_path('tests/Unit/LeafletServiceTest.php')), 'new LeafletDTO(', ');');
+
+        $dto = eval("declare(strict_types=1); return new App\\DTO\\LeafletDTO({$arguments});");
+
+        $this->assertSame(['price' => 10.5, 'budget' => '10.50'], array_slice($dto->toArray(), -2));
     }
 
     #[Test]

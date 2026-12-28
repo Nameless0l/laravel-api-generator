@@ -83,10 +83,4 @@ it('deletes a {{modelNameLower}}', function () {
 
     $response->assertStatus(204);
     {{deleteAssertion}}
-});{{softDeleteTests}}
-
-it('validates required fields on create', function () {
-    $response = {{actingAs}}$this->postJson('/api/{{pluralName}}', []);
-
-    $response->assertStatus(422);
-});
+});{{softDeleteTests}}{{requiredFieldsTest}}

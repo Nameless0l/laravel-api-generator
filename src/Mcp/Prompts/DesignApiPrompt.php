@@ -45,7 +45,7 @@ final class DesignApiPrompt extends Prompt
             Design a Laravel REST API for this description: {$description}
 
             1. Call list-entities to see what the project already has. Reuse an existing entity instead of creating a second one.
-            2. Write an api-schema document. Entity names are PascalCase and singular, field names snake_case. Field types: {$types}, or enum(a,b) for a fixed list of values, followed by nullable, unique or default=<value> when needed. Relation types: {$relations}; declare each relation on one side only. Leave out id, timestamps and foreign keys, which the generator adds.
+            2. Write an api-schema document. Entity names are PascalCase and singular, field names snake_case. Field types: {$types}, or enum(a,b) for a fixed list of values, followed by nullable, unique or default=<value> when needed. Relation types: {$relations}; declare each relation on one side only. Leave out id, timestamps and foreign keys, which the generator adds, except the foreign key of an optional parent: customer_id: bigint nullable.
             3. Call plan-api with that document. Show me each entity with its fields and relations, the files it would create or update, and every warning.
             4. Wait until I agree or ask for changes. Then call generate-api with the same document and tell me to run php artisan migrate.
             PROMPT);

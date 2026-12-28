@@ -10,6 +10,14 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.3.0 - 28 décembre 2026
+
+- `rules` s'ajoute aux règles du type au lieu de les remplacer : `rules: 'min:0'` sur un entier valide `required|integer|min:0`. Voir [Règles de validation](/fr/guide/schema-files#regles-de-validation).
+- Un parent peut être facultatif : déclarez sa clé étrangère comme un champ nullable, `customer_id: bigint nullable`, à côté de la relation. `--from-database` et `--openapi` le lisent dans la colonne ou dans la spec. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
+- Les colonnes suivent les règles : `max:500` donne un `VARCHAR(500)`, et un `decimal` est dimensionné et borné, donc un prix trop grand pour sa colonne répond 422 au lieu de 500. Les colonnes `float` sont des `DOUBLE`. Voir [Taille des colonnes](/fr/guide/field-types#taille-des-colonnes).
+- Corrigé : un `hasOne` déclaré avec le `belongsTo` de son enfant n'ajoute plus de `hasMany`, et un champ nommé comme une colonne d'un `morphTo` ne la crée plus deux fois.
+- Régénérer une entité écrite par la 4.2 ou une version antérieure rend ses requests plus strictes et laisse sa table telle quelle. Voir [Après la 4.2](/fr/guide/upgrading#apres-la-4-2).
+
 ### 4.2.0 - 11 novembre 2026
 
 - `--mcp` écrit des outils MCP et un serveur pour l'API générée : Claude Code, Cursor ou Copilot peuvent lister, lire, créer, modifier et supprimer des enregistrements en passant par les mêmes services, règles de validation et policies que les endpoints REST. Voir [Outils MCP pour votre API](/fr/guide/mcp-tools).
@@ -147,6 +155,12 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.5.0 - 28 décembre 2026
+
+- **Parents facultatifs** : avec le package 4.3, un schéma rédigé à partir d'une description peut rendre un parent facultatif, avec sa clé étrangère déclarée comme un champ nullable. Voir [Parents facultatifs](/fr/guide/schema-files#parents-facultatifs).
+- Le skill d'agent fourni suit le package 4.3 : règles ajoutées et taille des colonnes.
+- Corrigé : le builder affiche la clé étrangère que le package écrit quand une relation a son propre nom, et une entité générée avant le package 4.1 garde ses parents facultatifs et la longueur de ses chaînes quand elle est régénérée avec le package 4.3.
 
 ### 1.4.0 - 11 novembre 2026
 

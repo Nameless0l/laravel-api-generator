@@ -240,7 +240,8 @@ class DatabaseIntrospector
                     type: 'manyToOne',
                     relatedModel: $this->tableToModelName($foreignKeys[$name]),
                     role: $role,
-                    foreignKey: $name
+                    foreignKey: $name,
+                    nullable: $column['nullable']
                 );
 
                 continue;

@@ -48,7 +48,9 @@ class FactoryGenerator extends AbstractGenerator
         $fkFields = $definition->relationships
             ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey())
             ->map(function (RelationshipDefinition $rel) {
-                return "            '{$rel->getForeignKeyName()}' => {$rel->relatedModel}::factory(),";
+                $value = $rel->nullable ? 'null' : "{$rel->relatedModel}::factory()";
+
+                return "            '{$rel->getForeignKeyName()}' => {$value},";
             })->toArray();
 
         $fields = $definition->fields->map(function (FieldDefinition $field) use ($definition) {
@@ -61,7 +63,7 @@ class FactoryGenerator extends AbstractGenerator
     private function generateFactoryImports(EntityDefinition $definition): string
     {
         $imports = $definition->relationships
-            ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey())
+            ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey() && ! $rel->nullable)
             ->map(fn (RelationshipDefinition $rel) => "use App\\Models\\{$rel->relatedModel};")
             ->merge($definition->fields
                 ->filter(fn (FieldDefinition $field) => $field->isEnum())

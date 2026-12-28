@@ -21,7 +21,7 @@ final class PhpImports
         $namespace = preg_match('/^namespace\s+([^;\s]+);/m', $php, $m) ? $m[1] : '';
 
         $first = null;
-        $last = null;
+        $last = 0;
         $imports = [];
         foreach ($lines as $index => $line) {
             if (preg_match(self::IMPORT, $line, $m)) {
@@ -42,7 +42,7 @@ final class PhpImports
             }
         }
 
-        if ($first === null || $last === null) {
+        if ($first === null) {
             return $php;
         }
 

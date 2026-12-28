@@ -104,7 +104,7 @@ class McpToolGenerator extends AbstractGenerator
             default => 'string()',
         };
 
-        return "'{$field->name}' => \$schema->{$type}".self::presence($field->nullable, $update).',';
+        return "'{$field->name}' => \$schema->{$type}".self::presence($field->isRequired(), $field->nullable, $update).',';
     }
 
     protected function generateContent(EntityDefinition $definition): string
@@ -185,7 +185,7 @@ class McpToolGenerator extends AbstractGenerator
             /** @var RelationshipDefinition $relation */
             if ($relation->requiresForeignKey()) {
                 $type = $relation->getForeignKeyPhpType() === 'int' ? 'integer' : 'string';
-                $lines[] = "'{$relation->getForeignKeyName()}' => \$schema->{$type}()".self::presence(false, $update).',';
+                $lines[] = "'{$relation->getForeignKeyName()}' => \$schema->{$type}()".self::presence(! $relation->nullable, $relation->nullable, $update).',';
             }
         }
 
@@ -198,12 +198,12 @@ class McpToolGenerator extends AbstractGenerator
         return $lines;
     }
 
-    private static function presence(bool $nullable, bool $update): string
+    private static function presence(bool $required, bool $nullable, bool $update): string
     {
         return match (true) {
+            $required => $update ? '' : '->required()',
             $nullable => '->nullable()',
-            $update => '',
-            default => '->required()',
+            default => '',
         };
     }
 }

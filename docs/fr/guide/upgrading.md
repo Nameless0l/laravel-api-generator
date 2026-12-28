@@ -1,6 +1,6 @@
 # Passer à la 4.0
 
-La 4.0 est une version majeure. Cette page liste ce qui change quand un projet passe de la 3.x à la 4.0.
+La 4.0 est une version majeure. Cette page liste ce qui change quand un projet passe de la 3.x à la 4.0. La [dernière section](#apres-la-4-2) concerne les entités générées par la 4.0, la 4.1 ou la 4.2.
 
 ## Laravel 12 ou 13
 
@@ -109,3 +109,37 @@ Les stubs des tests feature gagnent des placeholders facultatifs pour les nouvea
 
 - **`config/laravel-api-generator.php`**. Le générateur ne l'a jamais chargé : ses chemins, namespaces et types de champs restaient sans effet. Si vous l'avez copié dans votre projet, supprimez-le.
 - **`generateFromJson()` et `deleteCompleteApi()`** sur `ApiGenerationServiceInterface`, dépréciées depuis la 3.8. Générez avec `php artisan make:fullapi` (un fichier de schéma, `class_data.json` ou toute autre source) et supprimez avec `php artisan delete:fullapi`.
+
+## Après la 4.2
+
+Les versions après la 4.2 écrivent des requests plus strictes et dimensionnent les colonnes. Trois choses à savoir avant de régénérer une entité écrite par la 4.2 ou une version antérieure.
+
+**Ses requests refusent davantage.** Les `rules` déclarées remplaçaient les règles du type, et maintenant elles [s'y ajoutent](/fr/guide/schema-files#regles-de-validation) : `rules: 'min:0'` sur un entier donnait `min:0`, et donne `required|integer|min:0`. Ajoutez `sometimes` à vos règles quand les clients peuvent omettre un champ qui a une valeur par défaut. Les règles d'un champ enum, que la 4.2 ignorait, s'appliquent aussi. Un `decimal` est validé selon [sa colonne](/fr/guide/field-types#taille-des-colonnes) : `price: decimal` répond 422 au-delà de 999999.99. Déclarez un `max` plus grand pour élargir la règle et la colonne.
+
+**Son modèle, sa resource et son DTO peuvent changer.** Un parent qui déclare un `hasOne` perd le `hasMany` que la 4.2 ajoutait pour le même enfant. Une clé étrangère qui était aussi un champ quitte la resource JSON, qui ne liste pas les clés des relations : ajoutez-la dans cette resource si vos clients la lisent. Le DTO garde un `decimal` de [plus de 14 chiffres](/fr/guide/field-types#taille-des-colonnes) sous forme de `string`.
+
+**Sa table reste telle quelle.** Laravel n'exécute une migration qu'une fois, donc les nouvelles tailles d'une migration de création régénérée n'arrivent que dans les nouvelles bases. Modifiez les colonnes d'une table existante dans votre propre migration :
+
+```php
+Schema::table('places', function (Blueprint $table) {
+    $table->string('address', 500)->change();
+    $table->decimal('budget', 11, 2)->change();
+    $table->double('latitude')->change();
+});
+```
+
+`change()` retire les modificateurs qu'il ne répète pas, donc réécrivez `->nullable()` ou `->default(...)` quand la colonne en a un. Un parent qui devient [facultatif](/fr/guide/schema-files#parents-facultatifs) demande aussi de recréer sa contrainte :
+
+```php
+Schema::table('invoices', function (Blueprint $table) {
+    $table->dropForeign(['customer_id']);
+    $table->foreignId('customer_id')->nullable()->change();
+    $table->foreign('customer_id')->references('id')->on('customers')->nullOnDelete();
+});
+```
+
+Avec `--openapi`, un parent devient facultatif de lui-même quand sa propriété d'id est nullable ou absente de `required`. Listez la propriété dans `required` pour que le parent reste obligatoire.
+
+::: v-pre
+Dans un `test.feature.stub` ou un `test.feature.pest.stub` publié, `{{requiredFieldsTest}}` peut remplacer le test qui envoie un contenu vide. Il reste vide quand l'entité n'exige rien.
+:::

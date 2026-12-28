@@ -29,6 +29,8 @@ class EntityEvolutionService
 {
     private const FILLABLE = '/(protected \$fillable = \[|#\[Fillable\(\[)([^\]]*)\]/s';
 
+    private const MORPH_TO = '/function (\w+)\(\)[^{]*\{[^}]*\$this->morphTo\(\)/';
+
     /** @var array<int, string> */
     private array $changed = [];
 
@@ -62,7 +64,7 @@ class EntityEvolutionService
         }
 
         $table = Str::plural(Str::snake($name));
-        $existing = $this->existingFillable($target->get($modelPath));
+        $existing = $this->existingColumns($target->get($modelPath));
         $fields = $fields->reject(fn (FieldDefinition $f) => in_array($f->name, $existing, true))->values();
 
         if ($fields->isEmpty()) {
@@ -112,15 +114,16 @@ class EntityEvolutionService
     /**
      * @return array<int, string>
      */
-    private function existingFillable(string $modelContent): array
+    private function existingColumns(string $modelContent): array
     {
-        if (! preg_match(self::FILLABLE, $modelContent, $matches)) {
-            return [];
-        }
+        preg_match(self::FILLABLE, $modelContent, $fillable);
+        preg_match_all("/'([^']+)'/", $fillable[2] ?? '', $names);
+        preg_match_all(self::MORPH_TO, $modelContent, $relations);
 
-        preg_match_all("/'([^']+)'/", $matches[2], $names);
-
-        return $names[1];
+        return [
+            ...$names[1],
+            ...collect($relations[1])->flatMap(fn (string $relation) => [Str::snake($relation).'_id', Str::snake($relation).'_type']),
+        ];
     }
 
     /**
@@ -318,7 +321,7 @@ class EntityEvolutionService
         $content = $content === null ? null : $this->insertBefore(
             $content,
             '/^([ \t]*)provided: array_keys\(\$data\)/m',
-            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType()))
+            $fields->map(fn (FieldDefinition $f) => DTOGenerator::argumentLine($f->name, $f->getPhpType(), $f->type))
         );
 
         if ($content === null) {
@@ -402,9 +405,11 @@ class EntityEvolutionService
     {
         $table = Str::plural(Str::snake($entity));
 
-        return $fields->map(fn (FieldDefinition $f) => "            '{$f->name}' => ".($f->unique && ! $f->isEnum()
-            ? RequestGenerator::uniqueRule($f, $table, $update, $current)
-            : RequestGenerator::fieldRule($f, $update, $entity)).',');
+        return $fields
+            ->map(fn (FieldDefinition $f) => $f->withColumnBounds())
+            ->map(fn (FieldDefinition $f) => "            '{$f->name}' => ".($f->unique && ! $f->isEnum()
+                ? RequestGenerator::uniqueRule($f, $table, $update, $current)
+                : RequestGenerator::fieldRule($f, $update, $entity)).',');
     }
 
     /**

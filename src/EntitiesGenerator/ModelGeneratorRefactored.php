@@ -216,7 +216,8 @@ class ModelGeneratorRefactored extends AbstractGenerator
 
         foreach ($definition->relationships as $rel) {
             if ($rel->requiresForeignKey()) {
-                $lines[] = " * @property {$rel->getForeignKeyPhpType()} \${$rel->getForeignKeyName()}";
+                $nullable = $rel->nullable ? '|null' : '';
+                $lines[] = " * @property {$rel->getForeignKeyPhpType()}{$nullable} \${$rel->getForeignKeyName()}";
             }
         }
 
@@ -228,7 +229,8 @@ class ModelGeneratorRefactored extends AbstractGenerator
                 default => 'mixed',
             };
 
-            $lines[] = " * @property-read {$phpType} \${$rel->getMethodName()}";
+            $nullable = $rel->nullable ? '|null' : '';
+            $lines[] = " * @property-read {$phpType}{$nullable} \${$rel->getMethodName()}";
         }
 
         $lines[] = ' * @property Carbon|null $created_at';
