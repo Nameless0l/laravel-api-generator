@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace nameless\CodeGenerator\ValueObjects;
 
+use DateTimeImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -299,6 +300,56 @@ final readonly class FieldDefinition
     private function declares(array $names): bool
     {
         return collect($this->validationRules)->contains(fn (string $rule) => Str::is($names, DeclaredRule::parse($rule)->name));
+    }
+
+    /**
+     * The formats a declared date_format accepts for a date or a time.
+     *
+     * @return array<int, string>
+     */
+    public function getDateFormats(): array
+    {
+        if ($this->isEnum() || ! in_array($this->type, ['date', 'datetime', 'timestamp', 'time'], true)) {
+            return [];
+        }
+
+        foreach ($this->validationRules as $rule) {
+            $rule = DeclaredRule::parse($rule);
+            if ($rule->name === 'date_format') {
+                return $rule->parameters;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * What the database reads, when one of the declared formats is not read
+     * right as it is: PHP takes 05/04/2026 for the 4th of May.
+     */
+    public function getStorageFormat(): ?string
+    {
+        [$iso, $needed, $target] = match ($this->type) {
+            'time' => ['H:i', '/[gGhH]/', 'H:i:s'],
+            'date' => ['Y-m-d', '/[yY]/', 'Y-m-d'],
+            default => ['Y-m-d', '/[yY]/', 'Y-m-d H:i:s'],
+        };
+
+        $formats = $this->getDateFormats();
+        $complete = collect($formats)->every(fn (string $format) => preg_match($needed, (string) preg_replace('/\\\\./', '', $format)) === 1);
+        $readable = collect($formats)->every(fn (string $format) => str_starts_with($format, $iso) && ! str_contains($format, 'A') && ! str_contains($format, 'a'));
+
+        return $complete && ! $readable ? $target : null;
+    }
+
+    /**
+     * A date a request can send, in the first declared format.
+     */
+    public function getSampleDate(): ?string
+    {
+        $format = $this->getDateFormats()[0] ?? null;
+
+        return $format === null ? null : (new DateTimeImmutable($this->type === 'time' ? '2025-01-01 10:30:00' : '2025-01-01 00:00:00'))->format($format);
     }
 
     private function getSize(): ColumnSize

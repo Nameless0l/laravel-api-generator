@@ -143,3 +143,15 @@ Avec `--openapi`, un parent devient facultatif de lui-même quand sa propriété
 ::: v-pre
 Dans un `test.feature.stub` ou un `test.feature.pest.stub` publié, `{{requiredFieldsTest}}` peut remplacer le test qui envoie un contenu vide. Il reste vide quand l'entité n'exige rien.
 :::
+
+## Après la 4.3.1
+
+Vous êtes concerné si un champ `date`, `datetime` ou `timestamp` déclare un `date_format` qui commence par le jour, comme `d/m/Y`.
+
+Régénérez le DTO de l'entité :
+
+```bash
+php artisan make:fullapi Invoice --only=DTO
+```
+
+**Les dates déjà enregistrées ne sont pas corrigées.** Quand le jour était inférieur ou égal à 12, le jour et le mois ont été inversés : `05/04/2026` a été enregistré comme `2026-05-04`. Au-delà de 12, l'API répondait 500 et n'enregistrait rien. Comparez les dates enregistrées à leur source avant de les modifier, car celles écrites par un seeder ou par votre propre code sont justes.

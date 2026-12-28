@@ -5,6 +5,13 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.2] - 2026-12-28
+
+### Fixed
+- **A declared `date_format` is stored as the right date.** With `rules: 'date_format:d/m/Y'`, `05/04/2026` passed the validation and was saved as May 4th, and `31/12/2026` answered 500: PHP reads a date with slashes the American way. The generated DTO now rewrites the value from the declared formats, for `date`, `datetime`, `timestamp` and `time` fields, on the API and in the MCP tools. Formats that start with `Y-m-d` go through as before. Regenerate the DTO to get the fix. **Dates already saved are not corrected**: see [After 4.3.1](https://nameless0l.github.io/laravel-api-generator/guide/upgrading#after-4-3-1).
+- The generated tests and the Postman collection send a date in the declared format. They sent `2025-01-01 00:00:00`, which the request refused.
+- The MCP tools announce the declared format of a date instead of an ISO one.
+
 ## [4.3.1] - 2026-12-28
 
 ### Added

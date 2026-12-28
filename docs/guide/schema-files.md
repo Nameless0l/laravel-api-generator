@@ -76,7 +76,7 @@ A rule of the type gives way to yours when both settle the same thing:
 
 Your rules follow those of the type, and `Rule::enum()` on an enum field. Only `required` and the exclusions (`exclude_if`, `exclude_unless`...) come before, so an empty or excluded value is not checked against the type. The update request puts `sometimes` in front, as it does for every field.
 
-On a `date` or `datetime` field, keep a `date_format` that PHP can read, such as `Y-m-d`, because the model casts the value.
+A date or a time can come in any `date_format` that holds the whole value, such as `d/m/Y` or `h:i A`: the DTO rewrites it for the database. The API still answers with ISO dates.
 
 A `|` inside the pattern of a `regex` or a `not_regex` does not cut it, in a string or in a list:
 

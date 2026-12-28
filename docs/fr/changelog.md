@@ -10,6 +10,10 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.3.2 - 28 décembre 2026
+
+- Corrigé : une date envoyée dans un `date_format` déclaré, comme `d/m/Y`, est enregistrée au bon jour. Le jour et le mois étaient inversés, ou l'API répondait 500. Régénérez le DTO et vérifiez les dates déjà enregistrées : voir [Après la 4.3.1](/fr/guide/upgrading#apres-la-4-3-1).
+
 ### 4.3.1 - 28 décembre 2026
 
 - Corrigé : les clés étrangères et les tables pivot suivent le type exact de la clé référencée, donc les clés primaires `integer`, `bigint` et `id: uuid` se migrent sur MySQL. Voir [Clés primaires personnalisées](/fr/guide/relationships#les-cles-primaires-personnalisees-se-propagent).
@@ -160,6 +164,10 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.5.2 - 28 décembre 2026
+
+- Le skill d'agent fourni indique qu'une date peut déclarer son `date_format`, que le package 4.3.2 enregistre au bon jour.
 
 ### 1.5.1 - 28 décembre 2026
 

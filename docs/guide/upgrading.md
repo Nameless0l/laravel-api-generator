@@ -143,3 +143,15 @@ With `--openapi`, a parent becomes optional on its own when its id property is n
 ::: v-pre
 In a published `test.feature.stub` or `test.feature.pest.stub`, `{{requiredFieldsTest}}` can replace the test that posts an empty payload. It stays empty when the entity requires nothing.
 :::
+
+## After 4.3.1
+
+This concerns you if a `date`, `datetime` or `timestamp` field declares a `date_format` with the day first, such as `d/m/Y`.
+
+Regenerate the DTO of the entity:
+
+```bash
+php artisan make:fullapi Invoice --only=DTO
+```
+
+**The dates already saved are not corrected.** When the day was 12 or less, day and month were swapped: `05/04/2026` was stored as `2026-05-04`. When it was above 12, the API answered 500 and saved nothing. Compare the stored dates with their source before you change them, because dates written by a seeder or by your own code are right.

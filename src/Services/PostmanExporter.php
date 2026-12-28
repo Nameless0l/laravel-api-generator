@@ -126,6 +126,10 @@ class PostmanExporter
             return $field->getEnumValues()[0] ?? 'sample';
         }
 
+        if ($field->getSampleDate() !== null) {
+            return $field->getSampleDate();
+        }
+
         return match ($field->type) {
             'string' => "sample_{$field->name}",
             'text' => 'Sample text content',

@@ -76,7 +76,7 @@ Une règle du type s'efface devant la vôtre quand les deux règlent la même ch
 
 Vos règles suivent celles du type, et `Rule::enum()` sur un champ enum. Seuls `required` et les exclusions (`exclude_if`, `exclude_unless`...) passent avant, pour qu'une valeur vide ou exclue ne soit pas validée selon le type. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
 
-Sur un champ `date` ou `datetime`, gardez un `date_format` que PHP sait lire, comme `Y-m-d`, car le modèle convertit la valeur.
+Une date ou une heure peut arriver dans n'importe quel `date_format` qui contient la valeur entière, comme `d/m/Y` ou `h:i A` : le DTO la réécrit pour la base. L'API répond toujours avec des dates ISO.
 
 Un `|` dans le motif d'un `regex` ou d'un `not_regex` ne le coupe pas, dans une chaîne comme dans une liste :
 

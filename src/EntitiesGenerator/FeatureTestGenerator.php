@@ -85,7 +85,7 @@ class FeatureTestGenerator extends AbstractGenerator
             'userImport' => $hasAuth ? "\nuse App\\Models\\User;" : '',
             'userSetup' => $hasAuth ? $this->generateUserSetup($definition->usesPest()) : '',
             'actingAs' => $hasAuth ? '$this->actingAs($this->user)->' : '',
-            'patchFields' => $patched === null ? '' : "'{$patched->name}' => {$this->sampleValue($patched)}",
+            'patchFields' => $patched === null ? '' : "'{$patched->name}' => {$this->sentValue($patched)}",
             // JSON columns may store the payload reformatted, so the value is not looked up.
             'patchAssertion' => $patched === null || $patched->type === 'json'
                 ? ''
@@ -99,6 +99,13 @@ class FeatureTestGenerator extends AbstractGenerator
                 ? "->assertJsonPath('data.0.id', (string) {$firstByKey})"
                 : "->assertJsonPath('data.0.{$pk}', {$firstByKey})",
         ];
+    }
+
+    private function sentValue(FieldDefinition $field): string
+    {
+        $date = $field->getSampleDate();
+
+        return $date === null ? $this->sampleValue($field) : var_export($date, true);
     }
 
     private function sampleValue(FieldDefinition $field): string
@@ -234,7 +241,7 @@ PHPUNIT;
     private function generateRequestFields(EntityDefinition $definition): string
     {
         return $definition->fields
-            ->map(fn (FieldDefinition $field) => "            '{$field->name}' => {$this->sampleValue($field)},")
+            ->map(fn (FieldDefinition $field) => "            '{$field->name}' => {$this->sentValue($field)},")
             ->implode("\n");
     }
 

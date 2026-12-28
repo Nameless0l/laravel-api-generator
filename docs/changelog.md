@@ -10,6 +10,10 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.3.2 - December 28, 2026
+
+- Fixed: a date sent in a declared `date_format`, such as `d/m/Y`, is stored as the right day. Day and month were swapped, or the API answered 500. Regenerate the DTO, and check the dates already saved: see [After 4.3.1](/guide/upgrading#after-4-3-1).
+
 ### 4.3.1 - December 28, 2026
 
 - Fixed: foreign keys and pivot tables follow the exact type of the key they reference, so `integer`, `bigint` and `id: uuid` primary keys migrate on MySQL. See [Custom primary keys](/guide/relationships#custom-primary-keys-propagate).
@@ -160,6 +164,10 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.5.2 - December 28, 2026
+
+- The bundled agent skill says that a date can declare its `date_format`, which package 4.3.2 stores as the right day.
 
 ### 1.5.1 - December 28, 2026
 
