@@ -10,7 +10,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
-### Unreleased
+### 4.3.0 - December 28, 2026
 
 - `rules` adds to the rules of the type instead of replacing them: `rules: 'min:0'` on an integer validates `required|integer|min:0`. See [Validation rules](/guide/schema-files#validation-rules).
 - A parent can be optional: declare its foreign key as a nullable field, `customer_id: bigint nullable`, next to the relation. `--from-database` and `--openapi` read it from the column or the spec. See [Optional parents](/guide/schema-files#optional-parents).
@@ -155,6 +155,12 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.5.0 - December 28, 2026
+
+- **Optional parents**: with package 4.3, a schema drafted from a description can make a parent optional, with its foreign key declared as a nullable field. See [Optional parents](/guide/schema-files#optional-parents).
+- The bundled agent skill follows package 4.3: added rules and column sizes.
+- Fixed: the builder shows the foreign key the package writes when a relation has its own name, and an entity generated before package 4.1 keeps its optional parents and the length of its strings when it is regenerated with package 4.3.
 
 ### 1.4.0 - November 11, 2026
 
