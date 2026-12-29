@@ -5,7 +5,7 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.5.0] - 2026-12-29
 
 ### Added
 - **`--from-database` reads the sizes, the unique indexes and the enums.** A `varchar(60)` gives `max:60`, a `decimal(12,4)` its bounds, a unique index `Rule::unique()`, and an enum column of MySQL or MariaDB a PHP enum. With `--with-migrations`, the migration follows. The documentation already announced the last two. A MySQL `tinyint(1)` is now a boolean, not an integer. `api-generator:introspect --table=` gives `unique`, `rules` and `enum` for each column.

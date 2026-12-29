@@ -10,7 +10,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
-### Unreleased
+### 4.5.0 - December 29, 2026
 
 - [`--from-database`](/guide/from-database) reads the sizes, the unique indexes and the enum columns, and takes a MySQL `tinyint(1)` for a boolean.
 - A `field_may_be_absent` warning names a field that requests may leave out while its column is `NOT NULL`.
@@ -175,6 +175,11 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.6.0 - December 29, 2026
+
+- Importing a database table into the form brings its unique columns and, on MySQL and MariaDB, its enum values. Needs package 4.5.
+- The bundled agent skill describes the `field_may_be_absent` warning, and says that a relation of an entity with itself is optional.
 
 ### 1.5.3 - December 28, 2026
 
