@@ -37,6 +37,8 @@ class EntityEvolutionService
     /** @var array<int, string> */
     private array $warnings = [];
 
+    private string $table = '';
+
     public function __construct(
         private readonly StubLoader $stubLoader,
         private readonly WorkspaceFactory $workspaces
@@ -48,7 +50,7 @@ class EntityEvolutionService
      * @param  Collection<int, FieldDefinition>  $fields
      * @return array{changed: array<int, string>, warnings: array<int, string>}
      */
-    public function addFields(string $name, Collection $fields, ?Workspace $workspace = null): array
+    public function addFields(string $name, Collection $fields, ?Workspace $workspace = null, ?string $table = null): array
     {
         if (! preg_match(EntityDefinition::NAME_PATTERN, $name)) {
             throw CodeGeneratorException::invalidEntityName($name);
@@ -56,6 +58,7 @@ class EntityEvolutionService
 
         $this->changed = [];
         $this->warnings = [];
+        $this->table = $table ?? EntityDefinition::conventionalTable($name);
         $target = $workspace ?? $this->workspaces->make();
 
         $modelPath = app_path("Models/{$name}.php");
@@ -63,7 +66,6 @@ class EntityEvolutionService
             throw CodeGeneratorException::fileNotFound($modelPath);
         }
 
-        $table = Str::plural(Str::snake($name));
         $existing = $this->existingColumns($target->get($modelPath));
         $fields = $fields->reject(fn (FieldDefinition $f) => in_array($f->name, $existing, true))->values();
 
@@ -73,7 +75,7 @@ class EntityEvolutionService
             return ['changed' => [], 'warnings' => $this->warnings];
         }
 
-        $this->createMigration($target, $name, $table, $fields);
+        $this->createMigration($target, $name, $fields);
         $required = $fields->filter(fn (FieldDefinition $f) => ! $f->nullable && $f->default === null)->map(fn (FieldDefinition $f) => $f->name);
         if ($required->isNotEmpty()) {
             $this->warnings[] = $required->implode(', ').': required and without a default, so the migration fails on PostgreSQL and SQLite when the table already has rows. Make the column nullable or give it a default in the migration.';
@@ -129,7 +131,7 @@ class EntityEvolutionService
     /**
      * @param  Collection<int, FieldDefinition>  $fields
      */
-    private function createMigration(Workspace $workspace, string $entity, string $table, Collection $fields): void
+    private function createMigration(Workspace $workspace, string $entity, Collection $fields): void
     {
         $columns = $fields
             ->map(fn (FieldDefinition $f) => '            '.MigrationGenerator::columnDefinition($f))
@@ -139,7 +141,7 @@ class EntityEvolutionService
             ->implode(', ');
 
         $content = $this->stubLoader->load('migration.add-fields', [
-            'tableName' => $table,
+            'tableName' => $this->table,
             'columns' => $columns,
             'dropColumns' => $dropColumns,
             'dropIndexes' => $fields
@@ -151,7 +153,7 @@ class EntityEvolutionService
         $slug = $fields->count() === 1
             ? $fields->first()?->name
             : 'fields';
-        $path = database_path('migrations/'.$workspace->migrationTimestamp()."_add_{$slug}_to_{$table}_table.php");
+        $path = database_path('migrations/'.$workspace->migrationTimestamp()."_add_{$slug}_to_{$this->table}_table.php");
 
         $workspace->put($path, $content, 'Migration', $entity);
         $this->changed[] = $path;
@@ -403,12 +405,10 @@ class EntityEvolutionService
      */
     private function ruleLines(string $entity, Collection $fields, bool $update, string $current): Collection
     {
-        $table = Str::plural(Str::snake($entity));
-
         return $fields
             ->map(fn (FieldDefinition $f) => $f->withColumnBounds())
             ->map(fn (FieldDefinition $f) => "            '{$f->name}' => ".($f->unique && ! $f->isEnum()
-                ? RequestGenerator::uniqueRule($f, $table, $update, $current)
+                ? RequestGenerator::uniqueRule($f, $this->table, $update, $current)
                 : RequestGenerator::fieldRule($f, $update, $entity)).',');
     }
 

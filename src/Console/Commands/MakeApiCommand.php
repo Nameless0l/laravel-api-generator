@@ -206,10 +206,13 @@ class MakeApiCommand extends Command
 
         $this->info('Introspecting database schema...');
         $entities = $this->databaseIntrospector->buildEntityDefinitions($onlyTables, $options);
+        $warnings = $this->databaseIntrospector->getWarnings();
 
         if ($entities->isEmpty()) {
-            throw CodeGeneratorException::invalidRequest('No matching tables found in the database.');
+            throw CodeGeneratorException::invalidRequest(implode("\n", array_column($warnings, 'message')) ?: 'No matching tables found in the database.');
         }
+
+        $this->inputWarnings = array_merge($this->inputWarnings, $warnings);
 
         if ($onlyTables === null) {
             $this->line('Note: the users table is skipped by default (it would overwrite app/Models/User.php). Use --tables=users to include it.');

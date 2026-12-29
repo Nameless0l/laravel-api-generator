@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace nameless\CodeGenerator\EntitiesGenerator;
 
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use nameless\CodeGenerator\Support\Workspace;
 use nameless\CodeGenerator\ValueObjects\EntityDefinition;
 use nameless\CodeGenerator\ValueObjects\FieldDefinition;
@@ -98,7 +97,9 @@ class MigrationGenerator extends AbstractGenerator
      */
     protected function getReplacements(EntityDefinition $definition): array
     {
-        $idColumn = $definition->getPrimaryField() === null ? '            $table->id();' : '';
+        $key = $definition->getOwnIncrementingKey();
+        $idColumn = $definition->getPrimaryField() === null ? '            $table->id('.($key === null ? '' : "'{$key}'").');' : '';
+        $timestamps = $definition->getTimestampColumns();
         $fields = $this->generateFields($definition);
         $softDeletes = $definition->hasSoftDeletes() ? '            $table->softDeletes();' : '';
         $foreignKeys = $this->generateForeignKeys($definition);
@@ -106,7 +107,15 @@ class MigrationGenerator extends AbstractGenerator
         // columns feeds the 4.0 stub, the other keys stubs published before it
         return [
             'tableName' => $definition->getTableName(),
-            'columns' => implode("\n", array_filter([$idColumn, $fields, '            $table->timestamps();', $softDeletes, $foreignKeys])),
+            'columns' => implode("\n", array_filter([
+                $idColumn,
+                $fields,
+                ...(count($timestamps) === 2
+                    ? ['            $table->timestamps();']
+                    : array_map(fn (string $column) => "            \$table->timestamp('{$column}')->nullable();", $timestamps)),
+                $softDeletes,
+                $foreignKeys,
+            ])),
             'idColumn' => $idColumn,
             'fields' => ltrim($fields),
             'foreignKeys' => $foreignKeys,
@@ -136,7 +145,7 @@ class MigrationGenerator extends AbstractGenerator
             $modifiers .= '->unique()';
         }
         if ($field->default !== null) {
-            $modifiers .= "->default('{$field->default}')";
+            $modifiers .= $field->defaultsToNow() ? '->useCurrent()' : '->default('.var_export($field->default, true).')';
         }
 
         if ($field->isEnum()) {
@@ -157,11 +166,13 @@ class MigrationGenerator extends AbstractGenerator
     public static function foreignKeyDefinition(RelationshipDefinition $rel, string $column): string
     {
         $type = $rel->getForeignKeyColumnType();
-        $table = Str::plural(Str::snake($rel->relatedModel));
+        $table = $rel->getRelatedTable();
         [$nullable, $onDelete] = $rel->nullable ? ['->nullable()', 'nullOnDelete'] : ['', 'cascadeOnDelete'];
 
         if ($type === 'foreignId') {
-            return "            \$table->foreignId('{$column}'){$nullable}->constrained('{$table}')->{$onDelete}();";
+            $references = $rel->referencesCustomKey() ? "'{$table}', '{$rel->relatedKey}'" : "'{$table}'";
+
+            return "            \$table->foreignId('{$column}'){$nullable}->constrained({$references})->{$onDelete}();";
         }
 
         return "            \$table->{$type}('{$column}'){$nullable};\n".

@@ -138,7 +138,45 @@ final readonly class EntityDefinition
 
     public function getTableName(): string
     {
-        return Str::plural(Str::snake($this->name));
+        return $this->getOwnTableName() ?? self::conventionalTable($this->name);
+    }
+
+    public static function conventionalTable(string $entity): string
+    {
+        return Str::plural(Str::snake($entity));
+    }
+
+    /**
+     * The name of an existing table, when Eloquent would not guess it.
+     */
+    public function getOwnTableName(): ?string
+    {
+        return $this->getTextOption('table');
+    }
+
+    /**
+     * The auto-increment key of an existing table, when it is not named id.
+     */
+    public function getOwnIncrementingKey(): ?string
+    {
+        return $this->getPrimaryField() === null ? $this->getTextOption('primary_key') : null;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function getTimestampColumns(): array
+    {
+        $columns = $this->options['timestamps'] ?? null;
+
+        return array_values(array_intersect(['created_at', 'updated_at'], is_array($columns) ? $columns : ['created_at', 'updated_at']));
+    }
+
+    private function getTextOption(string $name): ?string
+    {
+        $value = $this->options[$name] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function getPluralName(): string
@@ -198,7 +236,7 @@ final readonly class EntityDefinition
      */
     public function getSortableColumns(): array
     {
-        return array_values(array_unique([...$this->getFilterableColumns(), 'created_at', 'updated_at']));
+        return array_values(array_unique([...$this->getFilterableColumns(), ...$this->getTimestampColumns()]));
     }
 
     /**
@@ -273,8 +311,6 @@ final readonly class EntityDefinition
 
     public function getPrimaryKeyName(): string
     {
-        $primary = $this->getPrimaryField();
-
-        return $primary === null ? 'id' : $primary->name;
+        return $this->getPrimaryField()->name ?? $this->getOwnIncrementingKey() ?? 'id';
     }
 }

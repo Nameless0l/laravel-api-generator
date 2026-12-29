@@ -303,6 +303,13 @@ final readonly class FieldDefinition
         return ! $this->nullable && $this->default === null && ! $this->isRequired();
     }
 
+    public function defaultsToNow(): bool
+    {
+        return $this->default !== null
+            && in_array($this->type, ['datetime', 'timestamp'], true)
+            && strtoupper($this->default) === 'CURRENT_TIMESTAMP';
+    }
+
     /**
      * @param  array<int, string>  $names
      */
@@ -498,6 +505,7 @@ final readonly class FieldDefinition
         $fake = match (true) {
             $limit !== null && $limit < $shortest => "fake()->lexify('".str_repeat('?', min($limit, 20))."')",
             in_array($this->type, ['float', 'decimal'], true) && $highest < 1000 => 'fake()->randomFloat(2, '.min(0, $highest).", {$highest})",
+            in_array($this->type, ['integer', 'int', 'bigint'], true) => $this->getFakeInteger(),
             default => $this->getUsualFake(),
         };
 
@@ -508,6 +516,24 @@ final readonly class FieldDefinition
         }
 
         return $fake;
+    }
+
+    /**
+     * randomNumber() gives nine digits at most, and nothing below zero.
+     */
+    private function getFakeInteger(): string
+    {
+        $size = $this->getSize();
+        $lower = $size->lowerBound();
+        $upper = $size->upperBound();
+        if ((int) $lower <= 0 && (int) ($upper ?? 999999999) >= 999999999) {
+            return $this->getUsualFake();
+        }
+
+        $highest = (int) ($upper ?? (int) $lower + 1000);
+        $lowest = max((int) ($lower ?? $highest - 1000), $highest < 0 ? $highest - 1000 : 0);
+
+        return "fake()->numberBetween({$lowest}, {$highest})";
     }
 
     private function getUsualFake(): string

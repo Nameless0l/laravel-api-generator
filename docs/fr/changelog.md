@@ -10,6 +10,13 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### À paraître
+
+- [`--from-database`](/fr/guide/from-database) fonctionne sur les bases qui ne suivent pas les conventions de Laravel : il lit le nom de la table, une clé primaire comme `customer_id` ou un code `CHAR(2)`, et l'absence de timestamps. Leurs modèles répondaient 500.
+- Il lit aussi la taille des entiers et les valeurs par défaut des colonnes.
+- Un avertissement `table_left_out` nomme les tables qu'Eloquent ne peut pas utiliser, comme celles dont la clé a plusieurs colonnes.
+- Les factories générées tirent les entiers dans leurs bornes déclarées. Voir [Après la 4.5](/fr/guide/upgrading#apres-la-4-5).
+
 ### 4.5.0 - 29 décembre 2026
 
 - [`--from-database`](/fr/guide/from-database) lit les tailles, les index uniques et les colonnes enum, et prend un `tinyint(1)` de MySQL pour un booléen.

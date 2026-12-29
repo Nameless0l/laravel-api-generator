@@ -74,7 +74,7 @@ class FromDatabaseCommandTest extends GeneratorTestCase
         $columns = collect(app(DatabaseIntrospector::class)->describeTable('places')['columns'])->keyBy('name');
         Schema::drop('places');
 
-        $this->assertSame(['name' => 'code', 'type' => 'string', 'nullable' => false, 'unique' => true, 'rules' => ['max:5'], 'enum' => []], $columns['code']);
+        $this->assertSame(['name' => 'code', 'type' => 'string', 'nullable' => false, 'unique' => true, 'default' => null, 'rules' => ['max:5'], 'enum' => [], 'auto_increment' => false], $columns['code']);
         $this->assertSame(['max:120'], $columns['city']['rules']);
         $this->assertFalse($columns['city']['unique']);
         $this->assertSame(['between:-99999999.9999,99999999.9999'], $columns['budget']['rules']);

@@ -53,7 +53,8 @@ class ResourceGenerator extends AbstractGenerator
 
     private function generateFields(EntityDefinition $definition): string
     {
-        $fields = $definition->getPrimaryField() === null ? ["            'id' => \$this->id,"] : [];
+        $key = $definition->getPrimaryKeyName();
+        $fields = $definition->getPrimaryField() === null ? ["            '{$key}' => \$this->{$key},"] : [];
 
         $definition->fields->each(function (FieldDefinition $field) use (&$fields) {
             $fields[] = "            '{$field->name}' => \$this->{$field->name},";
@@ -65,8 +66,9 @@ class ResourceGenerator extends AbstractGenerator
             }
         }
 
-        $fields[] = "            'created_at' => \$this->created_at,";
-        $fields[] = "            'updated_at' => \$this->updated_at,";
+        foreach ($definition->getTimestampColumns() as $column) {
+            $fields[] = "            '{$column}' => \$this->{$column},";
+        }
 
         return ltrim(implode("\n", $fields));
     }
@@ -78,7 +80,7 @@ class ResourceGenerator extends AbstractGenerator
     {
         $names = $definition->fields
             ->map(fn (FieldDefinition $field) => $field->name)
-            ->push('created_at', 'updated_at');
+            ->push(...$definition->getTimestampColumns());
 
         return $names
             ->map(fn (string $name) => "        '{$name}',")

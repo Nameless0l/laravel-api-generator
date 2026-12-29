@@ -124,8 +124,8 @@ final class GenerationPlanner
             $this->authGenerator->generate($workspace);
         }
 
-        $result = $this->entityEvolutionService->addFields($entity, $fields, $workspace);
         $recorded = $manifest->definition($entity);
+        $result = $this->entityEvolutionService->addFields($entity, $fields, $workspace, $recorded?->getTableName());
 
         return new GenerationPlan(
             $workspace,
@@ -330,7 +330,7 @@ final class GenerationPlanner
 
                 $column = Str::snake($entity->name).'_'.$entity->getPrimaryKeyName();
                 $article = in_array($column[0], ['a', 'e', 'i', 'o', 'u'], true) ? 'an' : 'a';
-                $table = Str::plural(Str::snake($relation->relatedModel));
+                $table = $relation->getRelatedTable();
                 $warnings[] = [
                     'code' => 'has_one_foreign_key',
                     'message' => "{$entity->name} hasOne {$relation->relatedModel}: add {$article} {$column} column to {$table}, or generate {$relation->relatedModel} with belongsTo {$entity->name}.",

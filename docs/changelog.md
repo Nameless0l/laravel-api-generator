@@ -10,6 +10,13 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### Unreleased
+
+- [`--from-database`](/guide/from-database) works on databases that do not follow Laravel's conventions: it reads the name of the table, a primary key such as `customer_id` or a `CHAR(2)` code, and the missing timestamps. Their models used to answer 500.
+- It also reads the sizes of the integers and the defaults of the columns.
+- A `table_left_out` warning names the tables Eloquent cannot use, such as those with a key of several columns.
+- The generated factories draw integers within their declared bounds. See [After 4.5](/guide/upgrading#after-4-5).
+
 ### 4.5.0 - December 29, 2026
 
 - [`--from-database`](/guide/from-database) reads the sizes, the unique indexes and the enum columns, and takes a MySQL `tinyint(1)` for a boolean.

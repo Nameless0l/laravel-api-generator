@@ -118,20 +118,23 @@ class ApiGenerationService implements ApiGenerationServiceInterface
     private function createPivotMigration(string $pivotTable, EntityDefinition $owner, RelationshipDefinition $relation, Workspace $workspace): string
     {
         $primary = $owner->getPrimaryField();
+        $ownerKey = $primary->name ?? $owner->getOwnIncrementingKey();
         $back = new RelationshipDefinition(
             'manyToMany',
             $owner->name,
             $owner->getNameCamel(),
-            relatedKey: $primary?->name,
-            relatedKeyType: $primary?->getKeyColumnType()
+            relatedKey: $ownerKey,
+            relatedKeyType: $primary?->getKeyColumnType() ?? ($ownerKey === null ? null : 'id'),
+            relatedTable: $owner->getOwnTableName(),
+            relatedPivotKey: $relation->relatedPivotKey === null ? null : $relation->foreignKey
         );
 
         [$first, $second] = collect([$back, $relation])
             ->sortBy(fn (RelationshipDefinition $side) => Str::snake($side->relatedModel))
             ->values()
             ->all();
-        $columnA = Str::snake($first->relatedModel).'_'.($first->relatedKey ?? 'id');
-        $columnB = Str::snake($second->relatedModel).'_'.($second->relatedKey ?? 'id');
+        $columnA = $first->getRelatedPivotKey();
+        $columnB = $second->getRelatedPivotKey();
 
         // The tables feed the stubs published before 4.3.1
         $content = $this->stubLoader->load('migration.pivot', [
@@ -139,8 +142,8 @@ class ApiGenerationService implements ApiGenerationServiceInterface
             'foreignKeys' => MigrationGenerator::foreignKeyDefinition($first, $columnA)."\n".MigrationGenerator::foreignKeyDefinition($second, $columnB),
             'columnA' => $columnA,
             'columnB' => $columnB,
-            'tableA' => Str::plural(Str::snake($first->relatedModel)),
-            'tableB' => Str::plural(Str::snake($second->relatedModel)),
+            'tableA' => $first->getRelatedTable(),
+            'tableB' => $second->getRelatedTable(),
         ]);
 
         $path = database_path("migrations/{$workspace->migrationTimestamp()}_create_{$pivotTable}_table.php");
