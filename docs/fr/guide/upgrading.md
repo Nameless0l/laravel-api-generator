@@ -173,3 +173,13 @@ Régénérer une entité écrite par la 4.4 ou une version antérieure peut chan
 - **Sa relation avec elle-même devient facultative.** La request accepte une ligne sans `parent_id`, alors que la colonne existante est toujours `NOT NULL`. Rendez-la nullable dans une migration à vous, comme montré [plus haut](#apres-la-4-2).
 - **Son `morphTo` suit les clés de ses parents.** Seules les nouvelles bases reçoivent la colonne `uuid` ou texte. Sur une table existante, modifiez `commentable_id` vous-même.
 - **Depuis une base, ses requests sont plus strictes.** Elles refusent ce que la colonne ne peut pas contenir, et une valeur déjà prise dans une colonne unique. Un `tinyint(1)` de MySQL passe d'entier à booléen : l'API répond `true` au lieu de `1`. Vérifiez les clients qui le lisent.
+
+## Après la 4.5
+
+Les entités générées depuis une base avec `--from-database` changent quand vous les régénérez :
+
+- **Leurs modèles suivent la vraie table.** Son nom, sa clé primaire et ses timestamps absents sont maintenant déclarés. Un `id` que la base ne numérote pas, un UUID par exemple, est demandé dans la request.
+- **Leurs requests refusent les entiers que la colonne ne peut pas contenir**, qui répondaient 500 sur MySQL et PostgreSQL.
+- **Les tables qu'Eloquent ne peut pas utiliser sont laissées de côté**, avec un avertissement. Leurs anciens fichiers restent en place et n'ont jamais fonctionné : `php artisan delete:fullapi OrderLine` les retire.
+
+Les autres sources donnent le même code, sauf les factories, qui tirent les entiers dans leurs bornes déclarées.

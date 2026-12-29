@@ -173,3 +173,13 @@ Regenerating an entity written by 4.4 or earlier can change these files:
 - **Its relation with itself becomes optional.** The request accepts a row without `parent_id`, while the existing column is still `NOT NULL`. Make it nullable in a migration of your own, as shown [above](#after-4-2).
 - **Its `morphTo` follows the keys of its parents.** Only new databases get the `uuid` or string column. On an existing table, change `commentable_id` yourself.
 - **From a database, its requests get stricter.** They refuse what the column cannot hold, and a value already taken in a unique column. A MySQL `tinyint(1)` goes from integer to boolean: the API answers `true` instead of `1`. Check the clients that read it.
+
+## After 4.5
+
+Entities generated from a database with `--from-database` change when you regenerate them:
+
+- **Their models follow the real table.** Its name, its primary key and its missing timestamps are now declared. An `id` the database does not number, a UUID for example, is asked in the request.
+- **Their requests refuse the integers the column cannot hold**, which answered 500 on MySQL and PostgreSQL.
+- **Tables Eloquent cannot use are left out**, with a warning. Their earlier files stay in place and never worked: `php artisan delete:fullapi OrderLine` removes them.
+
+The other sources give the same code, except for factories, which draw integers within their declared bounds.

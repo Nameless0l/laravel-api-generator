@@ -68,7 +68,7 @@ Supprime les routes pointant vers des contrôleurs qui n'existent plus (répare 
 | Option | Description |
 |--------|-------------|
 | *(aucune)* | Liste toutes les tables utilisateur (tables système filtrées). |
-| `--table=nom` | Décrit une table : noms de colonnes, types normalisés, flag soft-deletes. |
+| `--table=nom` | Décrit une table : clé primaire, flag soft-deletes, et colonnes avec leur type normalisé, leurs règles de taille, leur valeur par défaut, leur unicité et leurs valeurs d'enum. |
 
 ## `api-generator:validate-stubs`
 

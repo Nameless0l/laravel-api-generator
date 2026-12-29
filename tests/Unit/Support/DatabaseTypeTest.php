@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 class DatabaseTypeTest extends TestCase
 {
     /**
-     * @return array<string, array{string, array<int, string>}>
+     * @return array<string, array{0: string, 1: array<int, string>, 2?: string}>
      */
     public static function sizes(): array
     {
@@ -30,7 +30,17 @@ class DatabaseTypeTest extends TestCase
             'fraction' => ['decimal(2,2)', ['between:-0.99,0.99']],
             'numeric of PostgreSQL' => ['numeric(10,3)', ['between:-9999999.999,9999999.999']],
             'unsigned decimal' => ['decimal(6,2) unsigned', ['between:-9999.99,9999.99']],
-            'integer' => ['int(11)', []],
+            'integer' => ['int(11)', ['between:-2147483648,2147483647']],
+            'unsigned integer' => ['int unsigned', ['between:0,4294967295']],
+            'integer of PostgreSQL' => ['integer', ['between:-2147483648,2147483647'], 'pgsql'],
+            'integer of SQLite' => ['integer', [], 'sqlite'],
+            'small integer' => ['smallint', ['between:-32768,32767']],
+            'medium integer' => ['mediumint(8) unsigned', ['between:0,16777215']],
+            'tiny integer' => ['tinyint', ['between:-128,127']],
+            'tiny integer of SQL Server' => ['tinyint', ['between:0,255'], 'sqlsrv'],
+            'boolean' => ['tinyint(1)', []],
+            'large integer' => ['bigint', []],
+            'unsigned large integer' => ['bigint(20) unsigned', ['min:0']],
             'binary' => ['varbinary(16)', []],
         ];
     }
@@ -40,9 +50,57 @@ class DatabaseTypeTest extends TestCase
      */
     #[Test]
     #[DataProvider('sizes')]
-    public function the_size_of_a_column_becomes_a_rule(string $type, array $rules): void
+    public function the_size_of_a_column_becomes_a_rule(string $type, array $rules, string $driver = 'mysql'): void
     {
-        $this->assertSame($rules, TypeNormalizer::databaseSizeRules($type));
+        $this->assertSame($rules, TypeNormalizer::databaseSizeRules($type, $driver));
+    }
+
+    /**
+     * @return array<string, array{string, ?string, string, ?string}>
+     */
+    public static function defaults(): array
+    {
+        return [
+            'none' => ['mysql', null, 'string', null],
+            'text of MySQL' => ['mysql', "it's new", 'string', "it's new"],
+            'empty text of MySQL' => ['mysql', '', 'string', ''],
+            'function of MySQL' => ['mysql', 'uuid()', 'string', null],
+            'text column of MySQL' => ['mysql', "_utf8mb4\\'x\\'", 'text', null],
+            'text of MariaDB' => ['mariadb', "'it''s new'", 'string', "it's new"],
+            'null of MariaDB' => ['mariadb', 'NULL', 'string', null],
+            'now of MariaDB' => ['mariadb', 'current_timestamp()', 'datetime', 'CURRENT_TIMESTAMP'],
+            'text of SQLite' => ['sqlite', "'draft'", 'string', 'draft'],
+            'number of SQLite' => ['sqlite', "'0'", 'integer', '0'],
+            'text of PostgreSQL' => ['pgsql', "'a::b'::character varying", 'string', 'a::b'],
+            'enum of PostgreSQL' => ['pgsql', "'draft'::\"OrderStatus\"", 'string', 'draft'],
+            'negative number of PostgreSQL' => ['pgsql', "'-1'::integer", 'integer', '-1'],
+            'decimal of PostgreSQL' => ['pgsql', '(0)::numeric', 'decimal', '0'],
+            'boolean of PostgreSQL' => ['pgsql', 'true', 'boolean', '1'],
+            'now of PostgreSQL' => ['pgsql', 'now()', 'datetime', 'CURRENT_TIMESTAMP'],
+            'date of PostgreSQL' => ['pgsql', "'2020-01-31'::date", 'date', '2020-01-31'],
+            'sequence of PostgreSQL' => ['pgsql', "nextval('orders_id_seq'::regclass)", 'bigint', null],
+            'function of PostgreSQL' => ['pgsql', 'gen_random_uuid()', 'uuid', null],
+            'number of SQL Server' => ['sqlsrv', '((0))', 'integer', '0'],
+            'text of SQL Server' => ['sqlsrv', "(N'draft')", 'string', 'draft'],
+            'now of SQL Server' => ['sqlsrv', '(getdate())', 'datetime', 'CURRENT_TIMESTAMP'],
+            'now for a date' => ['sqlite', 'CURRENT_TIMESTAMP', 'date', null],
+            'zero date' => ['mysql', '0000-00-00 00:00:00', 'datetime', null],
+            'time' => ['mysql', '08:30:00', 'time', '08:30:00'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('defaults')]
+    public function a_column_default_is_read_from_each_database(string $driver, ?string $raw, string $type, ?string $default): void
+    {
+        $this->assertSame($default, TypeNormalizer::databaseDefault($raw, $type, $driver));
+    }
+
+    #[Test]
+    public function an_eight_byte_integer_of_postgresql_is_a_bigint(): void
+    {
+        $this->assertSame('bigint', TypeNormalizer::fromDatabaseType('int8'));
+        $this->assertSame('integer', TypeNormalizer::fromDatabaseType('int4'));
     }
 
     #[Test]

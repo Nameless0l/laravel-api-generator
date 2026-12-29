@@ -10,6 +10,13 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.6.0 - 29 décembre 2026
+
+- [`--from-database`](/fr/guide/from-database) fonctionne sur les bases qui ne suivent pas les conventions de Laravel : il lit le nom de la table, une clé primaire comme `customer_id` ou un code `CHAR(2)`, et l'absence de timestamps. Leurs modèles répondaient 500.
+- Il lit aussi la taille des entiers et les valeurs par défaut des colonnes.
+- Un avertissement `table_left_out` nomme les tables qu'Eloquent ne peut pas utiliser, comme celles dont la clé a plusieurs colonnes.
+- Les factories générées tirent les entiers dans leurs bornes déclarées. Voir [Après la 4.5](/fr/guide/upgrading#apres-la-4-5).
+
 ### 4.5.0 - 29 décembre 2026
 
 - [`--from-database`](/fr/guide/from-database) lit les tailles, les index uniques et les colonnes enum, et prend un `tinyint(1)` de MySQL pour un booléen.
@@ -175,6 +182,11 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.7.0 - 29 décembre 2026
+
+- L'import d'une table dans le formulaire récupère les valeurs par défaut de ses colonnes, et sa clé primaire quand la base ne la numérote pas, comme un code `CHAR(2)` ou un UUID. Demande le package 4.6.
+- Le skill d'agent fourni indique que les tables hors des conventions de Laravel sont lues, et décrit l'avertissement `table_left_out`.
 
 ### 1.6.0 - 29 décembre 2026
 

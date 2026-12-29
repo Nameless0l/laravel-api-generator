@@ -97,7 +97,7 @@ They return the same JSON document as `--json`. Run `php artisan migrate` and `p
 
 ## Other sources
 
-- Existing database: `php artisan make:fullapi --from-database --tables=posts,tags --with-migrations`. Without `--tables`, every table except `users` is used.
+- Existing database: `php artisan make:fullapi --from-database --tables=posts,tags --with-migrations`. Without `--tables`, every table except `users` is used. Names, keys and missing timestamps that do not follow Laravel's conventions are read. A `table_left_out` warning names the tables without a primary key of one column: they need an `id`, or a resource written by hand.
 - Mermaid `erDiagram` or `classDiagram`: `php artisan make:fullapi --mermaid=diagram.mmd`.
 - OpenAPI 3 or Swagger 2 spec, JSON or YAML: `php artisan make:fullapi --openapi=openapi.yaml`. Each object schema becomes an entity; error, pagination and payload schemas (`NewPet`, `CreatePetRequest`) are skipped with an `openapi_schema_skipped` warning. Read them in the dry run first.
 

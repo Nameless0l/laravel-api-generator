@@ -124,7 +124,7 @@ class RequestGenerator extends AbstractGenerator
             ->filter(fn (RelationshipDefinition $rel) => $rel->requiresForeignKey())
             ->map(function (RelationshipDefinition $rel) use ($sometimes) {
                 $fk = $rel->getForeignKeyName();
-                $table = Str::plural(Str::snake($rel->relatedModel));
+                $table = $rel->getRelatedTable();
                 $column = $rel->relatedKey ?? 'id';
                 $type = match ($rel->getForeignKeyColumnType()) {
                     'uuid' => 'uuid',

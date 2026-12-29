@@ -5,6 +5,23 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-12-29
+
+### Added
+- **`--from-database` follows databases that do not use Laravel's conventions.** The model declares the real name of the table (`customer`), an auto-increment key with its own name (`customer_id`), a key the database does not number (a `CHAR(2)` code, a UUID) and the timestamps the table does not have. The relations, the `exists` and `unique` rules, the pivot tables, the resources, the MCP tools, `--add-fields` and the migrations of `--with-migrations` follow. Such tables gave models that failed on their first query.
+- **`--from-database` reads the sizes of the integers and the defaults.** A `SMALLINT UNSIGNED` gives `between:0,65535`, and a value too large answers 422 instead of 500. With `--with-migrations`, the migration writes the defaults.
+- A `table_left_out` warning names the tables Eloquent cannot use: no primary key, a key of several columns, or a key that is also a foreign key.
+- A `datetime` or `timestamp` field with the default `CURRENT_TIMESTAMP` gives `useCurrent()`. It was written as text, which MySQL refuses.
+- `api-generator:introspect --table=` gives the `primary_key` of the table and the `default` of each column.
+
+### Fixed
+- The generated factories draw integers within their declared bounds.
+- A default with a quote, such as `it's new`, wrote a migration that did not compile.
+- A `BIGINT` of PostgreSQL was read as an `integer`.
+- `--from-database` leaves out the generated columns, which no request can write.
+
+See [After 4.5](https://nameless0l.github.io/laravel-api-generator/guide/upgrading#after-4-5) before you regenerate an entity that comes from a database.
+
 ## [4.5.0] - 2026-12-29
 
 ### Added

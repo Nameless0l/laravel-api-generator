@@ -68,7 +68,7 @@ Emits the project's database schema as JSON for tooling.
 | Option | Description |
 |--------|-------------|
 | *(none)* | List all user tables (system tables filtered out). |
-| `--table=name` | Describe one table: column names, normalized types, soft-deletes flag. |
+| `--table=name` | Describe one table: primary key, soft-deletes flag, and columns with their normalized type, size rules, default, uniqueness and enum values. |
 
 ## `api-generator:validate-stubs`
 

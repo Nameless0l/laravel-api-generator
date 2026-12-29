@@ -30,7 +30,10 @@ L'introspection lit bien plus que des noms de colonnes :
 - **Les clés étrangères** (contraintes réelles, plus la convention de nommage `<table>_id`) deviennent des relations `belongsTo`, facultatives quand la colonne est nullable, avec le `hasMany` inverse sur le modèle parent : les deux côtés typés dans le PHPDoc.
 - **Les tables pivot** (deux clés étrangères, rien d'autre) deviennent `belongsToMany` sur les deux modèles, au lieu d'une entité intermédiaire inutile.
 - **Les paires polymorphiques** : les colonnes `commentable_type` + `commentable_id` sont détectées comme une vraie relation `morphTo`.
-- **Les tailles** : un `VARCHAR(60)` donne `max:60`, et un `DECIMAL(12,4)` les bornes qu'il peut contenir.
+- **Les tailles** : un `VARCHAR(60)` donne `max:60`, et un `DECIMAL(12,4)` ou un `SMALLINT` les bornes qu'il peut contenir. Une colonne `UNSIGNED` refuse les nombres négatifs. SQLite ne limite pas ses entiers, ils n'ont donc pas de bornes.
+- **Les valeurs par défaut** vont dans la migration avec `--with-migrations`, `CURRENT_TIMESTAMP` compris. La request demande toujours le champ, comme pour un [fichier de schéma](/fr/guide/schema-files#regles-de-validation).
+- **Les clés primaires** : un `customer_id` auto-incrémenté devient la clé du modèle, et les relations, les règles `exists` et les tables pivot le suivent. Une clé que la base ne numérote pas, comme un code `CHAR(2)` ou un UUID, est [demandée dans la request](/fr/guide/field-types#cles-primaires-personnalisees).
+- **Les noms de table et les timestamps** : une table nommée `customer` ou `tbl_client` garde son nom dans le modèle. Une table sans `created_at` ou `updated_at` reçoit un modèle qui ne les écrit pas.
 - **Les colonnes enum** de MySQL et MariaDB deviennent des backed enums PHP natifs avec cast et validation `Rule::enum()`.
 - **`deleted_at`** active les soft deletes (trait, endpoints restore/force-delete).
 
@@ -38,11 +41,18 @@ L'introspection lit bien plus que des noms de colonnes :
 
 - Les migrations ne sont **pas** régénérées par défaut : les tables existent déjà. Passez `--with-migrations` quand vous les voulez comme référence versionnée.
 - La table `users` est ignorée pour que votre `app/Models/User.php` personnalisé ne soit jamais écrasé. Passez `--tables=users` explicitement si vous y tenez.
-- Avec `--with-migrations`, une colonne plus petite que les tailles par défaut, `VARCHAR(255)` et `DECIMAL(8,2)`, est écrite avec celles-ci, et la request garde la vraie limite. La taille des entiers n'est pas lue : ajoutez une règle `between` pour un `SMALLINT`.
+- Avec `--with-migrations`, une colonne plus petite que les tailles par défaut, `VARCHAR(255)`, `DECIMAL(8,2)` et `INTEGER`, est écrite avec celles-ci, et la request garde la vraie limite.
+
+## Ce qui est laissé de côté
+
+- **Une table sans clé utilisable par Eloquent** : pas de clé primaire, une clé de plusieurs colonnes, ou une clé qui est aussi une clé étrangère, comme `customer_profile.customer_id`. Un avertissement `table_left_out` la nomme et dit pourquoi. Donnez à la table un `id` auto-incrémenté, ou écrivez cette ressource à la main. Les simples tables pivot ne sont pas concernées.
+- **Les colonnes générées**, que la base calcule.
+- **Les valeurs par défaut que la base calcule**, comme `UUID()`, et `ON UPDATE CURRENT_TIMESTAMP`. La table existante les garde. Ajoutez-les à la main dans une migration écrite avec `--with-migrations`.
+- **Une clé étrangère vers une de ces tables, ou vers une autre colonne que la clé primaire**, reste un simple champ, sans relation. Donnez-lui une valeur existante dans la factory, sinon la contrainte refuse la ligne.
 
 ## Inspecter sans générer
 
-La commande `api-generator:introspect` émet le schéma en JSON, pour que n'importe quel outillage puisse construire dessus. Lancée sans argument, elle liste toutes les tables utilisateur (`migrations`, `sessions` et `personal_access_tokens` sont filtrées) ; pointée sur une table, elle en décrit les colonnes, avec leur type normalisé, leurs règles de taille, leur unicité et leurs valeurs d'enum, et le flag soft deletes :
+La commande `api-generator:introspect` émet le schéma en JSON, pour que n'importe quel outillage puisse construire dessus. Lancée sans argument, elle liste toutes les tables utilisateur (`migrations`, `sessions` et `personal_access_tokens` sont filtrées) ; pointée sur une table, elle en décrit la clé primaire, le flag soft deletes et les colonnes, avec leur type normalisé, leurs règles de taille, leur valeur par défaut, leur unicité et leurs valeurs d'enum :
 
 ::: code-group
 

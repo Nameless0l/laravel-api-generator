@@ -19,7 +19,9 @@ final readonly class RelationshipDefinition
         public ?string $morphName = null,
         public ?string $relatedKey = null,
         public ?string $relatedKeyType = null,
-        public bool $nullable = false
+        public bool $nullable = false,
+        public ?string $relatedTable = null,
+        public ?string $relatedPivotKey = null
     ) {
         $this->validateType($type);
         $this->validateRelatedModel($relatedModel);
@@ -42,6 +44,8 @@ final readonly class RelationshipDefinition
             'relatedKey' => $this->relatedKey,
             'relatedKeyType' => $this->relatedKeyType,
             'nullable' => $this->nullable ?: null,
+            'relatedTable' => $this->relatedTable,
+            'relatedPivotKey' => $this->relatedPivotKey,
         ], fn (string|true|null $value) => $value !== null);
     }
 
@@ -74,6 +78,8 @@ final readonly class RelationshipDefinition
             $value('relatedKey'),
             $value('relatedKeyType'),
             ($data['nullable'] ?? false) === true,
+            $value('relatedTable'),
+            $value('relatedPivotKey'),
         );
     }
 
@@ -157,6 +163,19 @@ final readonly class RelationshipDefinition
         return collect([Str::snake($modelA), Str::snake($modelB)])->sort()->implode('_');
     }
 
+    public function getRelatedTable(): string
+    {
+        return $this->relatedTable ?? EntityDefinition::conventionalTable($this->relatedModel);
+    }
+
+    /**
+     * The column of a pivot table that holds the key of the related model.
+     */
+    public function getRelatedPivotKey(): string
+    {
+        return $this->relatedPivotKey ?? Str::snake($this->relatedModel).'_'.($this->relatedKey ?? 'id');
+    }
+
     /**
      * The columns the relation adds to the table of its entity.
      *
@@ -181,12 +200,13 @@ final readonly class RelationshipDefinition
 
     /**
      * The type of the column that holds the key of the related model. MySQL
-     * wants the exact type of that key, signed or not.
+     * wants the exact type of that key, signed or not. An auto-increment key,
+     * whatever its name, has the type `id`.
      */
     public function getForeignKeyColumnType(): string
     {
         return match (true) {
-            ! $this->referencesCustomKey() => 'foreignId',
+            ! $this->referencesCustomKey(), $this->relatedKeyType === 'id' => 'foreignId',
             in_array($this->relatedKeyType, ['integer', 'int'], true) => 'integer',
             $this->relatedKeyType === 'bigint' => 'bigInteger',
             in_array($this->relatedKeyType, ['uuid', 'UUID'], true) => 'uuid',

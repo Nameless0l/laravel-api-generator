@@ -55,6 +55,12 @@ class FittingSampleTest extends TestCase
             'short slug' => [new FieldDefinition('slug', 'string', validationRules: ['max:60']), "fake()->lexify('????????????????????')"],
             'long enough' => [new FieldDefinition('title', 'string', validationRules: ['max:60']), 'fake()->word()'],
             'small decimal' => [new FieldDefinition('rate', 'decimal', validationRules: ['between:-99.99,99.99']), 'fake()->randomFloat(2, 0, 99)'],
+            'usual integer' => [new FieldDefinition('stock', 'integer', validationRules: ['between:-2147483648,2147483647']), 'fake()->randomNumber()'],
+            'positive integer' => [new FieldDefinition('visits', 'bigint', validationRules: ['min:0']), 'fake()->randomNumber()'],
+            'tiny integer' => [new FieldDefinition('level', 'integer', validationRules: ['between:-128,127']), 'fake()->numberBetween(0, 127)'],
+            'integer above its minimum' => [new FieldDefinition('age', 'integer', validationRules: ['min:18']), 'fake()->numberBetween(18, 1018)'],
+            'integer in a range' => [new FieldDefinition('rating', 'integer', unique: true, validationRules: ['between:1,5']), 'fake()->unique()->numberBetween(1, 5)'],
+            'negative integer' => [new FieldDefinition('depth', 'integer', validationRules: ['max:-10']), 'fake()->numberBetween(-1010, -10)'],
             'large decimal' => [new FieldDefinition('price', 'decimal', validationRules: ['max:5000']), 'fake()->randomFloat(2, 1, 1000)'],
         ];
     }
@@ -74,6 +80,14 @@ class FittingSampleTest extends TestCase
         foreach (["case InProgress = 'in-progress';", "case Value1 = '1';", "case ValueClass = 'class';", "case ItS = 'it\\'s';", "case InProgress5 = 'in progress';"] as $case) {
             $this->assertStringContainsString($case, $source);
         }
+    }
+
+    #[Test]
+    public function a_default_is_written_as_php_and_now_as_use_current(): void
+    {
+        $this->assertSame("\$table->string('note')->default('it\\'s new');", MigrationGenerator::columnDefinition(new FieldDefinition('note', 'string', default: "it's new")));
+        $this->assertSame("\$table->dateTime('seen_at')->useCurrent();", MigrationGenerator::columnDefinition(new FieldDefinition('seen_at', 'datetime', default: 'CURRENT_TIMESTAMP')));
+        $this->assertSame("\$table->string('source')->default('CURRENT_TIMESTAMP');", MigrationGenerator::columnDefinition(new FieldDefinition('source', 'string', default: 'CURRENT_TIMESTAMP')));
     }
 
     #[Test]

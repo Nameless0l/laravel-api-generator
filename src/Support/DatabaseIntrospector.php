@@ -15,6 +15,8 @@ use nameless\CodeGenerator\ValueObjects\RelationshipDefinition;
  * Reads the project database schema and turns existing tables into
  * EntityDefinition objects, so a complete API can be generated from
  * a legacy database with a single command.
+ *
+ * @phpstan-type Column array{name: string, type: string, nullable: bool, unique: bool, default: ?string, rules: array<int, string>, enum: array<int, string>, auto_increment: bool}
  */
 class DatabaseIntrospector
 {
@@ -45,6 +47,9 @@ class DatabaseIntrospector
      */
     public const PROTECTED_TABLES = ['users'];
 
+    /** @var array<int, array{code: string, message: string}> */
+    private array $warnings = [];
+
     /**
      * @return array<int, array{name: string, columns: int}>
      */
@@ -65,25 +70,32 @@ class DatabaseIntrospector
     }
 
     /**
-     * @return array{table: string, columns: array<int, array{name: string, type: string, nullable: bool, unique: bool, rules: array<int, string>, enum: array<int, string>}>, soft_deletes: bool}
+     * The columns come without the id, an auto-increment key and the timestamps.
+     *
+     * @return array{table: string, primary_key: ?Column, columns: array<int, Column>, soft_deletes: bool}
      */
     public function describeTable(string $table): array
     {
         $skip = ['id', 'created_at', 'updated_at', 'deleted_at'];
-        $columns = $this->getColumns($table);
-
-        $hasDeletedAt = collect($columns)->contains(fn (array $col) => $col['name'] === 'deleted_at');
-
-        $result = array_values(array_filter(
-            $columns,
-            fn (array $col) => ! in_array($col['name'], $skip, true)
-        ));
+        $columns = collect($this->getColumns($table));
+        $keyColumns = $this->getPrimaryKeyColumns($table);
 
         return [
             'table' => $table,
-            'columns' => $result,
-            'soft_deletes' => $hasDeletedAt,
+            'primary_key' => count($keyColumns) === 1 ? $columns->firstWhere('name', $keyColumns[0]) : null,
+            'columns' => $columns->reject(fn (array $col) => $col['auto_increment'] || in_array($col['name'], $skip, true))->values()->all(),
+            'soft_deletes' => $columns->contains('name', 'deleted_at'),
         ];
+    }
+
+    /**
+     * Tables left out of the last build, with the reason.
+     *
+     * @return array<int, array{code: string, message: string}>
+     */
+    public function getWarnings(): array
+    {
+        return $this->warnings;
     }
 
     /**
@@ -101,6 +113,8 @@ class DatabaseIntrospector
      */
     public function buildEntityDefinitions(?array $onlyTables = null, array $options = []): Collection
     {
+        $this->warnings = [];
+
         $allTables = array_values(array_filter(
             $this->getAllTableNames(),
             fn (string $t) => ! in_array($t, self::HIDDEN_TABLES, true)
@@ -115,23 +129,30 @@ class DatabaseIntrospector
             ));
         }
 
+        $tables = $this->readTables($allTables);
+
         // First pass: split pivot tables from real entities.
         $pivotTables = [];
         $entityTables = [];
         foreach ($selected as $table) {
-            $pivot = $this->detectPivotTable($table, $allTables);
+            $pivot = $this->detectPivotTable($tables[$table]);
             if ($pivot !== null) {
                 $pivotTables[$table] = $pivot;
+            } elseif ($tables[$table]['key'] === null) {
+                $this->warnings[] = [
+                    'code' => 'table_left_out',
+                    'message' => "{$table} was left out: {$tables[$table]['problem']}. Eloquent needs a key of one column that belongs to the table: add an auto-increment id, or write this resource by hand.",
+                ];
             } else {
                 $entityTables[] = $table;
             }
         }
 
         // Second pass: build raw entity data (fields + belongsTo relations).
-        /** @var array<string, array{name: string, table: string, fields: array<int, FieldDefinition>, relations: array<int, RelationshipDefinition>, soft_deletes: bool}> $entities */
+        /** @var array<string, array{name: string, fields: array<int, FieldDefinition>, relations: array<int, RelationshipDefinition>, options: array<string, mixed>}> $entities */
         $entities = [];
         foreach ($entityTables as $table) {
-            $entities[$this->tableToModelName($table)] = $this->buildRawEntity($table, $allTables);
+            $entities[$this->tableToModelName($table)] = $this->buildRawEntity($table, $tables);
         }
 
         // Third pass: add inverse hasMany relations on parents that are generated too.
@@ -154,151 +175,202 @@ class DatabaseIntrospector
         }
 
         // Fourth pass: pivot tables become belongsToMany on both sides.
-        foreach ($pivotTables as $pivotTable => [$tableA, $tableB]) {
-            $modelA = $this->tableToModelName($tableA);
-            $modelB = $this->tableToModelName($tableB);
+        foreach ($pivotTables as $pivotTable => [$sideA, $sideB]) {
+            foreach ([[$sideA, $sideB], [$sideB, $sideA]] as [$own, $other]) {
+                $model = $this->tableToModelName($own['table']);
+                $related = $this->tableToModelName($other['table']);
+                $role = Str::camel(Str::plural($related));
 
-            if (isset($entities[$modelA]) && ! $this->hasRole($entities[$modelA]['relations'], Str::camel(Str::plural($modelB)))) {
-                $entities[$modelA]['relations'][] = new RelationshipDefinition(
-                    type: 'manyToMany',
-                    relatedModel: $modelB,
-                    role: Str::camel(Str::plural($modelB)),
-                    pivotTable: $pivotTable
-                );
-            }
-            if (isset($entities[$modelB]) && ! $this->hasRole($entities[$modelB]['relations'], Str::camel(Str::plural($modelA)))) {
-                $entities[$modelB]['relations'][] = new RelationshipDefinition(
-                    type: 'manyToMany',
-                    relatedModel: $modelA,
-                    role: Str::camel(Str::plural($modelA)),
-                    pivotTable: $pivotTable
-                );
+                if (isset($entities[$model]) && ! $this->hasRole($entities[$model]['relations'], $role)) {
+                    $entities[$model]['relations'][] = new RelationshipDefinition(...[
+                        'type' => 'manyToMany',
+                        'relatedModel' => $related,
+                        'role' => $role,
+                        'foreignKey' => $own['column'],
+                        'pivotTable' => $pivotTable,
+                        'relatedPivotKey' => $other['column'],
+                        ...$this->describeParent($other['table'], $tables),
+                    ]);
+                }
             }
         }
 
-        $definitions = collect($entities)->map(function (array $entity) use ($options) {
-            return new EntityDefinition(
-                name: $entity['name'],
-                fields: collect($entity['fields']),
-                relationships: collect($entity['relations']),
-                options: array_merge($options, ['soft_deletes' => $entity['soft_deletes']])
-            );
-        })->values();
+        $definitions = collect($entities)->map(fn (array $entity) => new EntityDefinition(
+            name: $entity['name'],
+            fields: collect($entity['fields']),
+            relationships: collect($entity['relations']),
+            options: array_merge($options, $entity['options'])
+        ))->values();
 
         return EntitySorter::sortByDependencies($definitions);
     }
 
     /**
-     * @param  array<int, string>  $allTables
-     * @return array{name: string, table: string, fields: array<int, FieldDefinition>, relations: array<int, RelationshipDefinition>, soft_deletes: bool}
+     * The columns, the foreign keys and the primary key of each table. The key is
+     * null, and the problem says why, when Eloquent cannot work with it.
+     *
+     * @param  array<int, string>  $names
+     * @return array<string, array{columns: array<int, Column>, foreignKeys: array<string, string>, key: ?Column, problem: string}>
      */
-    private function buildRawEntity(string $table, array $allTables): array
+    private function readTables(array $names): array
     {
-        $skip = ['id', 'created_at', 'updated_at', 'deleted_at'];
-        $columns = $this->getColumns($table);
-        $foreignKeys = $this->getForeignKeys($table, $allTables);
+        $tables = [];
+        foreach ($names as $name) {
+            $columns = $this->getColumns($name);
+            $foreignKeys = $this->getForeignKeys($name, $names, $columns);
+            $keyColumns = $this->getPrimaryKeyColumns($name);
+            $key = count($keyColumns) === 1 ? collect($columns)->firstWhere('name', $keyColumns[0]) : null;
+
+            $shared = $key !== null && isset($foreignKeys[$key['name']]);
+            $tables[$name] = [
+                'columns' => $columns,
+                'foreignKeys' => $foreignKeys,
+                'key' => $shared ? null : $key,
+                'problem' => match (true) {
+                    $shared => "its primary key {$keyColumns[0]} is also a foreign key",
+                    $keyColumns === [] => 'it has no primary key',
+                    default => 'its primary key has several columns ('.implode(', ', $keyColumns).')',
+                },
+            ];
+        }
+
+        // A relation needs a model on the other side
+        return array_map(function (array $table) use ($tables) {
+            $table['foreignKeys'] = array_filter($table['foreignKeys'], fn (string $parent) => ($tables[$parent]['key'] ?? null) !== null);
+
+            return $table;
+        }, $tables);
+    }
+
+    /**
+     * What a relation has to know of the table it points at, where Eloquent would guess wrong.
+     *
+     * @param  array<string, array{columns: array<int, Column>, foreignKeys: array<string, string>, key: ?Column, problem: string}>  $tables
+     * @return array{relatedKey?: string, relatedKeyType?: string, relatedTable?: string}
+     */
+    private function describeParent(string $table, array $tables): array
+    {
+        $key = $tables[$table]['key'] ?? null;
+        $parent = [];
+
+        if ($key !== null && (! $key['auto_increment'] || $key['name'] !== 'id')) {
+            $parent['relatedKey'] = $key['name'];
+            $parent['relatedKeyType'] = $key['auto_increment'] ? 'id' : $this->fieldFrom($key, primary: true)->getKeyColumnType();
+        }
+        if ($table !== EntityDefinition::conventionalTable($this->tableToModelName($table))) {
+            $parent['relatedTable'] = $table;
+        }
+
+        return $parent;
+    }
+
+    /**
+     * @param  array<string, array{columns: array<int, Column>, foreignKeys: array<string, string>, key: ?Column, problem: string}>  $tables
+     * @return array{name: string, fields: array<int, FieldDefinition>, relations: array<int, RelationshipDefinition>, options: array<string, mixed>}
+     */
+    private function buildRawEntity(string $table, array $tables): array
+    {
+        ['columns' => $columns, 'foreignKeys' => $foreignKeys, 'key' => $key] = $tables[$table];
+        $names = array_column($columns, 'name');
+        $timestamps = array_values(array_intersect(['created_at', 'updated_at'], $names));
+        $incrementing = $key !== null && $key['auto_increment'] ? $key['name'] : null;
+        $skip = [...$timestamps, 'deleted_at', $incrementing];
 
         $fields = [];
         $relations = [];
-        $softDeletes = false;
 
-        $columnNames = array_column($columns, 'name');
-        $morphNames = [];
-        foreach ($columnNames as $name) {
-            if (str_ends_with($name, '_type') && in_array(Str::beforeLast($name, '_type').'_id', $columnNames, true)) {
-                $morphNames[] = Str::beforeLast($name, '_type');
+        foreach ($columns as $column) {
+            $morphName = Str::beforeLast($column['name'], '_id');
+            if ($morphName === $column['name'] || ! in_array("{$morphName}_type", $names, true)) {
+                continue;
             }
-        }
 
-        foreach ($morphNames as $morphName) {
             $relations[] = new RelationshipDefinition(
                 type: 'morphTo',
                 relatedModel: Str::studly($morphName),
                 role: Str::camel($morphName),
-                morphName: $morphName
+                morphName: $morphName,
+                relatedKeyType: in_array($column['type'], ['uuid', 'string'], true) ? $column['type'] : null
             );
+            array_push($skip, "{$morphName}_id", "{$morphName}_type");
         }
 
         foreach ($columns as $column) {
             $name = $column['name'];
-
-            if ($name === 'deleted_at') {
-                $softDeletes = true;
-            }
             if (in_array($name, $skip, true)) {
                 continue;
             }
 
-            foreach ($morphNames as $morphName) {
-                if ($name === "{$morphName}_type" || $name === "{$morphName}_id") {
-                    continue 2;
-                }
-            }
-
-            if (isset($foreignKeys[$name])) {
-                $role = Str::camel(Str::beforeLast($name, '_id'));
-                $relations[] = new RelationshipDefinition(
-                    type: 'manyToOne',
-                    relatedModel: $this->tableToModelName($foreignKeys[$name]),
-                    role: $role,
-                    foreignKey: $name,
-                    nullable: $column['nullable']
-                );
+            if (! isset($foreignKeys[$name])) {
+                $fields[] = $this->fieldFrom($column, primary: $name === ($key['name'] ?? null));
 
                 continue;
             }
 
-            $fields[] = new FieldDefinition(
-                name: $name,
-                type: $column['type'],
-                nullable: $column['nullable'],
-                unique: $column['unique'],
-                validationRules: $column['rules'],
-                attributes: $column['enum'] === [] ? [] : ['enum' => $column['enum']]
-            );
+            $parent = $this->describeParent($foreignKeys[$name], $tables);
+            $relations[] = new RelationshipDefinition(...[
+                'type' => 'manyToOne',
+                'relatedModel' => $this->tableToModelName($foreignKeys[$name]),
+                'role' => Str::camel(Str::beforeLast(Str::beforeLast($name, '_'.($parent['relatedKey'] ?? 'id')), '_id')),
+                'foreignKey' => $name,
+                'nullable' => $column['nullable'],
+                ...$parent,
+            ]);
         }
 
-        return [
-            'name' => $this->tableToModelName($table),
-            'table' => $table,
-            'fields' => $fields,
-            'relations' => $relations,
-            'soft_deletes' => $softDeletes,
-        ];
+        $model = $this->tableToModelName($table);
+        $options = ['soft_deletes' => in_array('deleted_at', $names, true)];
+        if ($table !== EntityDefinition::conventionalTable($model)) {
+            $options['table'] = $table;
+        }
+        if ($incrementing !== null && $incrementing !== 'id') {
+            $options['primary_key'] = $incrementing;
+        }
+        if (count($timestamps) < 2) {
+            $options['timestamps'] = $timestamps;
+        }
+
+        return ['name' => $model, 'fields' => $fields, 'relations' => $relations, 'options' => $options];
+    }
+
+    /**
+     * @param  Column  $column
+     */
+    private function fieldFrom(array $column, bool $primary): FieldDefinition
+    {
+        return new FieldDefinition(
+            name: $column['name'],
+            type: $column['type'],
+            nullable: ! $primary && $column['nullable'],
+            unique: ! $primary && $column['unique'],
+            default: $primary ? null : $column['default'],
+            validationRules: $column['rules'],
+            attributes: array_filter(['enum' => $column['enum'], 'primary' => $primary])
+        );
     }
 
     /**
      * A pivot table is a table whose non-timestamp columns are exactly two
-     * foreign keys (an auto-increment id is tolerated).
+     * foreign keys (an auto-increment key is tolerated).
      *
-     * @param  array<int, string>  $allTables
-     * @return array{0: string, 1: string}|null the two referenced tables
+     * @param  array{columns: array<int, Column>, foreignKeys: array<string, string>, key: ?Column, problem: string}  $table
+     * @return array{0: array{table: string, column: string}, 1: array{table: string, column: string}}|null the two referenced tables, each with the column that points at it
      */
-    private function detectPivotTable(string $table, array $allTables): ?array
+    private function detectPivotTable(array $table): ?array
     {
-        $columns = $this->getColumns($table);
-        $names = array_column($columns, 'name');
-
-        $meaningful = array_values(array_filter(
-            $names,
-            fn (string $n) => ! in_array($n, ['id', 'created_at', 'updated_at', 'deleted_at'], true)
-        ));
-
-        if (count($meaningful) !== 2) {
-            return null;
-        }
-
-        $foreignKeys = $this->getForeignKeys($table, $allTables);
-
-        $referenced = [];
-        foreach ($meaningful as $column) {
-            if (! isset($foreignKeys[$column])) {
+        $sides = [];
+        foreach ($table['columns'] as $column) {
+            $name = $column['name'];
+            if ($column['auto_increment'] || in_array($name, ['id', 'created_at', 'updated_at', 'deleted_at'], true)) {
+                continue;
+            }
+            if (! isset($table['foreignKeys'][$name])) {
                 return null;
             }
-            $referenced[] = $foreignKeys[$column];
+            $sides[] = ['table' => $table['foreignKeys'][$name], 'column' => $name];
         }
 
-        return [$referenced[0], $referenced[1]];
+        return count($sides) === 2 ? [$sides[0], $sides[1]] : null;
     }
 
     /**
@@ -306,29 +378,33 @@ class DatabaseIntrospector
      *
      * Uses real constraint metadata, and always complements it with the
      * `<singular>_id` naming convention so databases without declared
-     * constraints (common on legacy MySQL/MyISAM) still work.
+     * constraints (common on legacy MySQL/MyISAM) still work. A constraint
+     * toward another column than the primary key is left out: Eloquent joins on the key.
      *
      * @param  array<int, string>  $allTables
+     * @param  array<int, Column>|null  $columns  those of the table, when already read
      * @return array<string, string>
      */
-    public function getForeignKeys(string $table, array $allTables): array
+    public function getForeignKeys(string $table, array $allTables, ?array $columns = null): array
     {
         $map = [];
 
         try {
-            /** @var array<int, array{columns: array<int, string>, foreign_table: string}> $constraints */
+            /** @var array<int, array{columns: array<int, string>, foreign_table: string, foreign_columns: array<int, ?string>}> $constraints */
             $constraints = Schema::getForeignKeys($table);
             foreach ($constraints as $constraint) {
                 if (count($constraint['columns']) === 1) {
-                    $map[$constraint['columns'][0]] = $constraint['foreign_table'];
+                    $referenced = array_map('strtolower', array_filter($constraint['foreign_columns']));
+                    $key = array_map('strtolower', $this->getPrimaryKeyColumns($constraint['foreign_table']));
+                    $map[$constraint['columns'][0]] = $referenced === [] || $referenced === $key ? $constraint['foreign_table'] : null;
                 }
             }
         } catch (\Throwable) {
             // best effort, fall through to the naming convention
         }
 
-        foreach (Schema::getColumnListing($table) as $column) {
-            if (isset($map[$column]) || ! str_ends_with($column, '_id')) {
+        foreach ($columns ?? $this->getColumns($table) as ['name' => $column, 'auto_increment' => $counter]) {
+            if ($counter || array_key_exists($column, $map) || ! str_ends_with($column, '_id')) {
                 continue;
             }
             $base = Str::beforeLast($column, '_id');
@@ -340,26 +416,64 @@ class DatabaseIntrospector
             }
         }
 
-        return $map;
+        return array_filter($map);
     }
 
     /**
-     * @return array<int, array{name: string, type: string, nullable: bool, unique: bool, rules: array<int, string>, enum: array<int, string>}>
+     * The columns a request can write: those the database computes are left out.
+     *
+     * @return array<int, Column>
      */
     public function getColumns(string $table): array
     {
-        /** @var array<int, array{name: string, type_name?: string, type: string, nullable: bool}> $columns */
+        /** @var array<int, array{name: string, type_name?: string, type: string, nullable: bool, default: mixed, auto_increment?: bool, generation?: ?array<string, ?string>}> $columns */
         $columns = Schema::getColumns($table);
+        $driver = Schema::getConnection()->getDriverName();
         $unique = $this->getUniqueColumns($table);
+        $identity = $driver === 'pgsql' ? $this->getIdentityColumns($table) : [];
 
-        return array_map(fn (array $col) => [
-            'name' => $col['name'],
-            'type' => TypeNormalizer::fromDatabaseType(str_starts_with($col['type'], 'tinyint(1)') ? $col['type'] : $col['type_name'] ?? $col['type']),
-            'nullable' => (bool) $col['nullable'],
-            'unique' => in_array($col['name'], $unique, true),
-            'rules' => TypeNormalizer::databaseSizeRules($col['type']),
-            'enum' => TypeNormalizer::databaseEnumValues($col['type']),
-        ], $columns);
+        return collect($columns)
+            ->filter(fn (array $col) => ($col['generation'] ?? null) === null)
+            ->map(function (array $col) use ($driver, $unique, $identity) {
+                $type = TypeNormalizer::fromDatabaseType(str_starts_with($col['type'], 'tinyint(1)') ? $col['type'] : $col['type_name'] ?? $col['type']);
+
+                return [
+                    'name' => $col['name'],
+                    'type' => $type,
+                    'nullable' => (bool) $col['nullable'],
+                    'unique' => in_array($col['name'], $unique, true),
+                    'default' => TypeNormalizer::databaseDefault(is_scalar($col['default']) ? (string) $col['default'] : null, $type, $driver),
+                    'rules' => TypeNormalizer::databaseSizeRules($col['type'], $driver),
+                    'enum' => TypeNormalizer::databaseEnumValues($col['type']),
+                    'auto_increment' => ($col['auto_increment'] ?? false) || in_array($col['name'], $identity, true),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function getPrimaryKeyColumns(string $table): array
+    {
+        /** @var array<int, array{columns: array<int, string>, primary: bool}> $indexes */
+        $indexes = Schema::getIndexes($table);
+
+        return collect($indexes)->firstWhere('primary', true)['columns'] ?? [];
+    }
+
+    /**
+     * Laravel tells the serial columns of PostgreSQL, not the identity ones.
+     *
+     * @return array<int, string>
+     */
+    private function getIdentityColumns(string $table): array
+    {
+        return array_column(
+            Schema::getConnection()->select("select column_name from information_schema.columns where table_schema = current_schema() and table_name = ? and is_identity = 'YES'", [$table]),
+            'column_name'
+        );
     }
 
     /**

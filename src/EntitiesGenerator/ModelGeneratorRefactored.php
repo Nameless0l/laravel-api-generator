@@ -41,7 +41,7 @@ class ModelGeneratorRefactored extends AbstractGenerator
     protected function getReplacements(EntityDefinition $definition): array
     {
         $attributes = app(LaravelVersion::class)->hasModelAttributes();
-        $keyProperties = $this->keyProperties($definition);
+        $tableProperties = $this->tableProperties($definition);
         $fillable = '    protected $fillable = ['.$this->quotedFillable($definition).'];';
         $casts = $this->castsMethod($definition);
         $relationships = $definition->relationships
@@ -51,7 +51,8 @@ class ModelGeneratorRefactored extends AbstractGenerator
         $traits = $definition->hasSoftDeletes() ? 'HasFactory, SoftDeletes' : 'HasFactory';
         $members = [
             "    use {$traits};",
-            ...($attributes ? [] : [...$keyProperties, $fillable]),
+            ...$this->timestampConstants($definition),
+            ...($attributes ? [] : [...$tableProperties, $fillable]),
             ...array_filter([$casts]),
             ...$relationships,
         ];
@@ -64,7 +65,7 @@ class ModelGeneratorRefactored extends AbstractGenerator
             'classAttributes' => $attributes ? $this->classAttributes($definition) : '',
             'members' => implode("\n\n", $members),
             'traits' => $definition->hasSoftDeletes() ? '    use SoftDeletes;' : '',
-            'fillable' => ltrim(implode("\n\n", [$fillable, ...$keyProperties, ...array_filter([$casts])])),
+            'fillable' => ltrim(implode("\n\n", [...$this->timestampConstants($definition), $fillable, ...$tableProperties, ...array_filter([$casts])])),
             'relationships' => implode("\n\n", $relationships),
         ];
     }
@@ -75,34 +76,73 @@ class ModelGeneratorRefactored extends AbstractGenerator
     }
 
     /**
-     * @return array<int, string>
+     * What Eloquent would not guess of the table, as arguments of #[Table].
+     *
+     * @return array<string, string>
      */
-    private function keyProperties(EntityDefinition $definition): array
+    private function tableArguments(EntityDefinition $definition): array
     {
         $primary = $definition->getPrimaryField();
-        if ($primary === null) {
-            return [];
-        }
+        $table = $definition->getOwnTableName();
+        $key = $primary->name ?? $definition->getOwnIncrementingKey();
 
-        $properties = [
-            "    protected \$primaryKey = '{$primary->name}';",
-            '    public $incrementing = false;',
-        ];
-        if ($primary->getKeyType() === 'string') {
-            $properties[] = "    protected \$keyType = 'string';";
-        }
+        return array_filter([
+            'name' => $table === null ? null : "'{$table}'",
+            'key' => $key === null ? null : "'{$key}'",
+            'keyType' => $primary?->getKeyType() === 'string' ? "'string'" : null,
+            'incrementing' => $primary === null ? null : 'false',
+            'timestamps' => $definition->getTimestampColumns() === [] ? 'false' : null,
+        ], fn (?string $value) => $value !== null);
+    }
 
-        return $properties;
+    /**
+     * The same as properties, for the versions before Laravel 13.
+     *
+     * @return array<int, string>
+     */
+    private function tableProperties(EntityDefinition $definition): array
+    {
+        $arguments = $this->tableArguments($definition);
+        $properties = array_intersect_key([
+            'name' => 'protected $table',
+            'key' => 'protected $primaryKey',
+            'incrementing' => 'public $incrementing',
+            'keyType' => 'protected $keyType',
+            'timestamps' => 'public $timestamps',
+        ], $arguments);
+
+        return array_map(
+            fn (string $name, string $property) => "    {$property} = {$arguments[$name]};",
+            array_keys($properties),
+            $properties
+        );
+    }
+
+    /**
+     * Eloquent fills both columns, unless one is said not to exist.
+     *
+     * @return array<int, string>
+     */
+    private function timestampConstants(EntityDefinition $definition): array
+    {
+        return match ($definition->getTimestampColumns()) {
+            ['created_at'] => ['    const UPDATED_AT = null;'],
+            ['updated_at'] => ['    const CREATED_AT = null;'],
+            default => [],
+        };
     }
 
     private function classAttributes(EntityDefinition $definition): string
     {
         $lines = [];
 
-        $primary = $definition->getPrimaryField();
-        if ($primary !== null) {
-            $keyType = $primary->getKeyType() === 'string' ? ", keyType: 'string'" : '';
-            $lines[] = "#[Table(key: '{$primary->name}'{$keyType}, incrementing: false)]";
+        $arguments = $this->tableArguments($definition);
+        if ($arguments !== []) {
+            $lines[] = '#[Table('.implode(', ', array_map(
+                fn (string $name, string $value) => "{$name}: {$value}",
+                array_keys($arguments),
+                $arguments
+            )).')]';
         }
 
         if ($definition->getFillableFields() !== []) {
@@ -153,11 +193,30 @@ class ModelGeneratorRefactored extends AbstractGenerator
             'manyToMany' => [$relationship->pivotTable, RelationshipDefinition::defaultPivotTable($owner->name, $relationship->relatedModel)],
             default => [null, null],
         };
-        if ($name !== null && $name !== $guessed) {
-            $arguments .= ", '{$name}'";
+        $pivotKeys = $this->pivotKeys($relationship, $owner);
+        if ($name !== null && ($name !== $guessed || $pivotKeys !== '')) {
+            $arguments .= ", '{$name}'".$pivotKeys;
         }
 
         return "{$signature}\n    {\n        return \$this->{$eloquentMethod}({$arguments});\n    }";
+    }
+
+    /**
+     * The columns of a pivot table that Eloquent would not guess.
+     */
+    private function pivotKeys(RelationshipDefinition $relationship, EntityDefinition $owner): string
+    {
+        $related = $relationship->relatedPivotKey;
+        if ($relationship->type !== 'manyToMany' || $related === null) {
+            return '';
+        }
+
+        $guessed = [
+            Str::snake($owner->name).'_'.$owner->getPrimaryKeyName(),
+            Str::snake($relationship->relatedModel).'_'.($relationship->relatedKey ?? 'id'),
+        ];
+
+        return [$relationship->foreignKey, $related] === $guessed ? '' : ", '{$relationship->foreignKey}', '{$related}'";
     }
 
     private function getParentClass(EntityDefinition $definition): string
@@ -170,10 +229,13 @@ class ModelGeneratorRefactored extends AbstractGenerator
      */
     private function imports(EntityDefinition $definition, bool $attributes): array
     {
-        $imports = [
-            'Illuminate\\Database\\Eloquent\\Factories\\HasFactory',
-            'Illuminate\\Support\\Carbon',
-        ];
+        $imports = ['Illuminate\\Database\\Eloquent\\Factories\\HasFactory'];
+
+        if ($definition->hasSoftDeletes()
+            || $definition->getTimestampColumns() !== []
+            || $definition->fields->contains(fn (FieldDefinition $field) => $field->getAttributePhpType($definition->name) === 'Carbon')) {
+            $imports[] = 'Illuminate\\Support\\Carbon';
+        }
 
         $morphTo = $definition->relationships->contains(fn (RelationshipDefinition $rel) => $rel->type === 'morphTo');
         if (! $definition->hasParent() || $morphTo) {
@@ -199,7 +261,7 @@ class ModelGeneratorRefactored extends AbstractGenerator
         }
 
         if ($attributes) {
-            if ($definition->getPrimaryField() !== null) {
+            if ($this->tableArguments($definition) !== []) {
                 $imports[] = 'Illuminate\\Database\\Eloquent\\Attributes\\Table';
             }
             if ($definition->getFillableFields() !== []) {
@@ -214,7 +276,7 @@ class ModelGeneratorRefactored extends AbstractGenerator
     {
         $lines = ['/**'];
         if ($definition->getPrimaryField() === null) {
-            $lines[] = ' * @property int $id';
+            $lines[] = " * @property int \${$definition->getPrimaryKeyName()}";
         }
 
         foreach ($definition->fields as $field) {
@@ -241,8 +303,9 @@ class ModelGeneratorRefactored extends AbstractGenerator
             $lines[] = " * @property-read {$phpType}{$nullable} \${$rel->getMethodName()}";
         }
 
-        $lines[] = ' * @property Carbon|null $created_at';
-        $lines[] = ' * @property Carbon|null $updated_at';
+        foreach ($definition->getTimestampColumns() as $column) {
+            $lines[] = " * @property Carbon|null \${$column}";
+        }
 
         if ($definition->hasSoftDeletes()) {
             $lines[] = ' * @property Carbon|null $deleted_at';
