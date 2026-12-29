@@ -10,7 +10,7 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
-### Unreleased
+### 4.6.0 - December 29, 2026
 
 - [`--from-database`](/guide/from-database) works on databases that do not follow Laravel's conventions: it reads the name of the table, a primary key such as `customer_id` or a `CHAR(2)` code, and the missing timestamps. Their models used to answer 500.
 - It also reads the sizes of the integers and the defaults of the columns.
@@ -182,6 +182,11 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.7.0 - December 29, 2026
+
+- Importing a database table into the form brings the defaults of its columns, and its primary key when the database does not number it, such as a `CHAR(2)` code or a UUID. Needs package 4.6.
+- The bundled agent skill says that tables outside Laravel's conventions are read, and describes the `table_left_out` warning.
 
 ### 1.6.0 - December 29, 2026
 

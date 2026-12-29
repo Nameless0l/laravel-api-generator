@@ -5,7 +5,7 @@ All notable changes to `laravel-api-generator` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.6.0] - 2026-12-29
 
 ### Added
 - **`--from-database` follows databases that do not use Laravel's conventions.** The model declares the real name of the table (`customer`), an auto-increment key with its own name (`customer_id`), a key the database does not number (a `CHAR(2)` code, a UUID) and the timestamps the table does not have. The relations, the `exists` and `unique` rules, the pivot tables, the resources, the MCP tools, `--add-fields` and the migrations of `--with-migrations` follow. Such tables gave models that failed on their first query.
