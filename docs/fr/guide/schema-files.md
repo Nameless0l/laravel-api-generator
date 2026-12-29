@@ -72,7 +72,7 @@ Une règle du type s'efface devant la vôtre quand les deux règlent la même ch
 - `max`, `between` et `size` remplacent `max:255` ;
 - une règle d'un autre type, comme `numeric`, `boolean`, `array` ou `mimes`, remplace `string` et `max:255` ;
 - `date_format` remplace `date` ;
-- `nullable`, `sometimes`, `filled`, `present` et les règles conditionnelles (`required_if`, `prohibited_unless`, `exclude_if`...) remplacent `required`. La colonne reste `NOT NULL` : rendez aussi le champ nullable, ou donnez-lui une valeur par défaut, quand il peut être absent.
+- `nullable`, `sometimes`, `filled`, `present` et les règles conditionnelles (`required_if`, `prohibited_unless`, `exclude_if`...) remplacent `required`. La colonne reste `NOT NULL` : rendez aussi le champ nullable, ou donnez-lui une valeur par défaut, quand il peut être absent. Un avertissement `field_may_be_absent` nomme les champs concernés.
 
 Vos règles suivent celles du type, et `Rule::enum()` sur un champ enum. Seuls `required` et les exclusions (`exclude_if`, `exclude_unless`...) passent avant, pour qu'une valeur vide ou exclue ne soit pas validée selon le type. La request de mise à jour place `sometimes` devant, comme pour tous les champs.
 
@@ -99,7 +99,7 @@ Invoice:
     customer: belongsTo Customer
 ```
 
-La relation écrit toujours la colonne, sous la forme `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. L'API accepte alors une facture sans `customer_id` ou avec `null`, et supprimer un client conserve ses factures. Un arbre fonctionne de la même façon, avec `parent_id: bigint nullable` et `parent: belongsTo Category`.
+La relation écrit toujours la colonne, sous la forme `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. L'API accepte alors une facture sans `customer_id` ou avec `null`, et supprimer un client conserve ses factures. Une relation d'une entité avec elle-même, comme `parent: belongsTo Category` sur `Category`, est toujours facultative : la première ligne n'a pas de parent.
 
 Le champ porte le nom de la clé étrangère : celui de la relation suivi de `_id`, ou de la clé du parent quand elle est [personnalisée](/fr/guide/field-types#cles-primaires-personnalisees), comme `branch_uuid`. Seul `nullable` en est retenu. Quand le champ a aussi `unique`, une valeur par défaut, des règles ou des valeurs d'enum, un avertissement `foreign_key_field` indique qu'ils ont été écartés.
 

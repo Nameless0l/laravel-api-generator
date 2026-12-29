@@ -165,3 +165,11 @@ php artisan make:fullapi Invoice --only=Resource
 ```
 
 This only adds fields to the responses. If a key must stay private, such as the owner of a record, remove its line from the resource.
+
+## After 4.4
+
+Regenerating an entity written by 4.4 or earlier can change these files:
+
+- **Its relation with itself becomes optional.** The request accepts a row without `parent_id`, while the existing column is still `NOT NULL`. Make it nullable in a migration of your own, as shown [above](#after-4-2).
+- **Its `morphTo` follows the keys of its parents.** Only new databases get the `uuid` or string column. On an existing table, change `commentable_id` yourself.
+- **From a database, its requests get stricter.** They refuse what the column cannot hold, and a value already taken in a unique column. A MySQL `tinyint(1)` goes from integer to boolean: the API answers `true` instead of `1`. Check the clients that read it.

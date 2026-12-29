@@ -72,7 +72,7 @@ A rule of the type gives way to yours when both settle the same thing:
 - `max`, `between` and `size` replace `max:255`;
 - a rule for another type, such as `numeric`, `boolean`, `array` or `mimes`, replaces `string` and `max:255`;
 - `date_format` replaces `date`;
-- `nullable`, `sometimes`, `filled`, `present` and the conditional rules (`required_if`, `prohibited_unless`, `exclude_if`...) replace `required`. The column stays `NOT NULL`: also make the field nullable, or give it a default, when it may be absent.
+- `nullable`, `sometimes`, `filled`, `present` and the conditional rules (`required_if`, `prohibited_unless`, `exclude_if`...) replace `required`. The column stays `NOT NULL`: also make the field nullable, or give it a default, when it may be absent. A `field_may_be_absent` warning names the fields concerned.
 
 Your rules follow those of the type, and `Rule::enum()` on an enum field. Only `required` and the exclusions (`exclude_if`, `exclude_unless`...) come before, so an empty or excluded value is not checked against the type. The update request puts `sometimes` in front, as it does for every field.
 
@@ -99,7 +99,7 @@ Invoice:
     customer: belongsTo Customer
 ```
 
-The relation still writes the column, as `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. The API then accepts an invoice without `customer_id` or with `null`, and deleting a customer keeps its invoices. A tree works the same way, with `parent_id: bigint nullable` and `parent: belongsTo Category`.
+The relation still writes the column, as `foreignId('customer_id')->nullable()->constrained('customers')->nullOnDelete()`. The API then accepts an invoice without `customer_id` or with `null`, and deleting a customer keeps its invoices. A relation of an entity with itself, such as `parent: belongsTo Category` on `Category`, is always optional: the first row has no parent.
 
 The field takes the name of the foreign key: the relation followed by `_id`, or by the key of the parent when it is a [custom one](/guide/field-types#custom-primary-keys), such as `branch_uuid`. Only `nullable` is read from it. When it also has `unique`, a default, rules or enum values, a `foreign_key_field` warning says that they were left out.
 

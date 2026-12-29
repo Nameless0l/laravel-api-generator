@@ -59,11 +59,12 @@ class TypeNormalizer
         $t = strtolower($rawType);
 
         return match (true) {
+            str_starts_with($t, 'tinyint(1)') => 'boolean',
             str_contains($t, 'char'), str_contains($t, 'varchar'), $t === 'string' => 'string',
             str_contains($t, 'text') => 'text',
             str_contains($t, 'bigint') => 'bigint',
             str_contains($t, 'int') => 'integer',
-            str_contains($t, 'bool'), $t === 'tinyint(1)' => 'boolean',
+            str_contains($t, 'bool') => 'boolean',
             str_contains($t, 'decimal'), str_contains($t, 'numeric') => 'decimal',
             str_contains($t, 'float'), str_contains($t, 'double'), str_contains($t, 'real') => 'float',
             str_contains($t, 'json') => 'json',
@@ -73,5 +74,49 @@ class TypeNormalizer
             str_contains($t, 'uuid') => 'uuid',
             default => 'string',
         };
+    }
+
+    /**
+     * What the size of a database column asks of a value: varchar(60) gives max:60.
+     * The default sizes, varchar(255) and decimal(8,2), give nothing.
+     *
+     * @return array<int, string>
+     */
+    public static function databaseSizeRules(string $rawType): array
+    {
+        $t = strtolower($rawType);
+
+        if (preg_match('/^n?(?:var)?char(?:acter)?(?: varying)?\((\d+)\)$/', $t, $m) === 1) {
+            return $m[1] === '255' ? [] : ["max:{$m[1]}"];
+        }
+
+        if (preg_match('/^(?:decimal|numeric)\((\d+)(?:,\s*(\d+))?\)/', $t, $m) !== 1) {
+            return [];
+        }
+
+        $places = (int) ($m[2] ?? 0);
+        if ([(int) $m[1], $places] === [8, 2]) {
+            return [];
+        }
+
+        $limit = (str_repeat('9', max(0, (int) $m[1] - $places)) ?: '0').($places > 0 ? '.'.str_repeat('9', $places) : '');
+
+        return ["between:-{$limit},{$limit}"];
+    }
+
+    /**
+     * The values of an enum column of MySQL or MariaDB, whose type lists them.
+     *
+     * @return array<int, string>
+     */
+    public static function databaseEnumValues(string $rawType): array
+    {
+        if (preg_match('/^enum\((.*)\)$/is', $rawType, $m) !== 1) {
+            return [];
+        }
+
+        preg_match_all("/'((?:[^']|'')*)'/", $m[1], $values);
+
+        return str_replace("''", "'", $values[1]);
     }
 }

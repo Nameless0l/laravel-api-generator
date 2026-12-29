@@ -30,18 +30,19 @@ L'introspection lit bien plus que des noms de colonnes :
 - **Les clés étrangères** (contraintes réelles, plus la convention de nommage `<table>_id`) deviennent des relations `belongsTo`, facultatives quand la colonne est nullable, avec le `hasMany` inverse sur le modèle parent : les deux côtés typés dans le PHPDoc.
 - **Les tables pivot** (deux clés étrangères, rien d'autre) deviennent `belongsToMany` sur les deux modèles, au lieu d'une entité intermédiaire inutile.
 - **Les paires polymorphiques** : les colonnes `commentable_type` + `commentable_id` sont détectées comme une vraie relation `morphTo`.
-- **Les colonnes enum** deviennent des backed enums PHP natifs avec cast et validation `Rule::enum()`.
+- **Les tailles** : un `VARCHAR(60)` donne `max:60`, et un `DECIMAL(12,4)` les bornes qu'il peut contenir.
+- **Les colonnes enum** de MySQL et MariaDB deviennent des backed enums PHP natifs avec cast et validation `Rule::enum()`.
 - **`deleted_at`** active les soft deletes (trait, endpoints restore/force-delete).
 
 ## Garde-fous par défaut
 
 - Les migrations ne sont **pas** régénérées par défaut : les tables existent déjà. Passez `--with-migrations` quand vous les voulez comme référence versionnée.
 - La table `users` est ignorée pour que votre `app/Models/User.php` personnalisé ne soit jamais écrasé. Passez `--tables=users` explicitement si vous y tenez.
-- La taille des colonnes n'est pas lue. Avec `--with-migrations`, les migrations et les requests utilisent les tailles par défaut, `VARCHAR(255)` et `DECIMAL(8,2)` : adaptez les deux quand vos colonnes diffèrent.
+- Avec `--with-migrations`, une colonne plus petite que les tailles par défaut, `VARCHAR(255)` et `DECIMAL(8,2)`, est écrite avec celles-ci, et la request garde la vraie limite. La taille des entiers n'est pas lue : ajoutez une règle `between` pour un `SMALLINT`.
 
 ## Inspecter sans générer
 
-La commande `api-generator:introspect` émet le schéma en JSON, pour que n'importe quel outillage puisse construire dessus. Lancée sans argument, elle liste toutes les tables utilisateur (`migrations`, `sessions` et `personal_access_tokens` sont filtrées) ; pointée sur une table, elle en décrit les colonnes, les types normalisés et le flag soft deletes :
+La commande `api-generator:introspect` émet le schéma en JSON, pour que n'importe quel outillage puisse construire dessus. Lancée sans argument, elle liste toutes les tables utilisateur (`migrations`, `sessions` et `personal_access_tokens` sont filtrées) ; pointée sur une table, elle en décrit les colonnes, avec leur type normalisé, leurs règles de taille, leur unicité et leurs valeurs d'enum, et le flag soft deletes :
 
 ::: code-group
 

@@ -189,6 +189,7 @@ class SchemaParser
             $source
         );
         array_push($this->warnings, ...$warnings);
+        $entities->each(fn (EntityDefinition $entity) => $this->warnAboutMissingValues($entity->name, $entity->fields));
 
         return EntitySorter::sortByDependencies($entities);
     }
@@ -211,6 +212,7 @@ class SchemaParser
         foreach ($fields as $fieldName => $fieldDef) {
             $parsed->push($this->parseField($entity, (string) $fieldName, $fieldDef, $source));
         }
+        $this->warnAboutMissingValues($entity, $parsed);
 
         return $parsed;
     }
@@ -250,6 +252,21 @@ class SchemaParser
                 $extraOptions
             )
         );
+    }
+
+    /**
+     * @param  Collection<int, FieldDefinition>  $fields
+     */
+    private function warnAboutMissingValues(string $entity, Collection $fields): void
+    {
+        foreach ($fields as $field) {
+            if ($field->canMissItsValue()) {
+                $this->warnings[] = [
+                    'code' => 'field_may_be_absent',
+                    'message' => "{$entity}.{$field->name}: its rules accept a request without it, but its column is NOT NULL, so the API would answer 500. Make the field nullable or give it a default.",
+                ];
+            }
+        }
     }
 
     /**

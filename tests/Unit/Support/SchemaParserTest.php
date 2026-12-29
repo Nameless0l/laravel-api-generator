@@ -259,4 +259,24 @@ class SchemaParserTest extends TestCase
 
         $this->parser->parseFields('Post', ['excerpt', 'status']);
     }
+
+    #[Test]
+    public function a_field_that_may_be_absent_from_a_not_null_column_is_reported(): void
+    {
+        $this->parser->parseArray(['entities' => ['Post' => ['fields' => [
+            'title' => ['type' => 'string', 'rules' => 'sometimes'],
+            'reason' => ['type' => 'string', 'rules' => 'required_if:title,x'],
+            'excerpt' => ['type' => 'string', 'nullable' => true, 'rules' => 'sometimes'],
+            'views' => ['type' => 'integer', 'default' => 0, 'rules' => 'sometimes'],
+            'body' => ['type' => 'text', 'rules' => 'min:3'],
+        ]]]]);
+
+        $warnings = $this->parser->getWarnings();
+        $this->assertSame(['field_may_be_absent', 'field_may_be_absent'], array_column($warnings, 'code'));
+        $this->assertStringContainsString('Post.title', $warnings[0]['message']);
+        $this->assertStringContainsString('Post.reason', $warnings[1]['message']);
+
+        $this->parser->parseFields('Post', ['note' => ['type' => 'string', 'rules' => 'sometimes']]);
+        $this->assertSame(['field_may_be_absent'], array_column($this->parser->getWarnings(), 'code'));
+    }
 }

@@ -295,6 +295,15 @@ final readonly class FieldDefinition
     }
 
     /**
+     * Whether a request the rules accept can leave the column without a value,
+     * although it is NOT NULL and has no default.
+     */
+    public function canMissItsValue(): bool
+    {
+        return ! $this->nullable && $this->default === null && ! $this->isRequired();
+    }
+
+    /**
      * @param  array<int, string>  $names
      */
     private function declares(array $names): bool
@@ -350,6 +359,39 @@ final readonly class FieldDefinition
         $format = $this->getDateFormats()[0] ?? null;
 
         return $format === null ? null : (new DateTimeImmutable($this->type === 'time' ? '2025-01-01 10:30:00' : '2025-01-01 00:00:00'))->format($format);
+    }
+
+    /**
+     * The text, cut to the length the declared rules accept.
+     */
+    public function shorten(string $text): string
+    {
+        return rtrim(substr($text, 0, $this->getTextLimit()));
+    }
+
+    /**
+     * A number a request can send, within the declared bounds.
+     */
+    public function getSampleNumber(): string
+    {
+        $whole = in_array($this->type, ['integer', 'int', 'bigint'], true);
+        $usual = $whole ? 1 : 10.5;
+        $lower = $this->getSize()->lowerBound();
+        $upper = $this->getSize()->upperBound();
+
+        $number = match (true) {
+            ($lower === null || $usual >= (float) $lower) && ($upper === null || $usual <= (float) $upper) => $usual,
+            $upper === null => (float) $lower + 1,
+            $lower === null => (float) $upper - 1,
+            default => ((float) $lower + (float) $upper) / 2,
+        };
+
+        return $whole ? (string) (int) $number : number_format($number, 2, '.', '');
+    }
+
+    private function getTextLimit(): ?int
+    {
+        return $this->declares(self::OTHER_TYPES) ? null : $this->getSize()->length();
     }
 
     private function getSize(): ColumnSize
@@ -449,7 +491,28 @@ final readonly class FieldDefinition
             return 'fake()->randomElement('.$this->getEnumClass($entity).'::cases())';
         }
 
-        $fake = match ($this->type) {
+        $shortest = $this->type === 'text' || $this->name === 'slug' ? 100 : 20;
+        $limit = in_array($this->type, ['string', 'text'], true) ? $this->getTextLimit() : null;
+        $highest = (int) floor((float) min(1000, $this->getSize()->upperBound() ?? 1000));
+
+        $fake = match (true) {
+            $limit !== null && $limit < $shortest => "fake()->lexify('".str_repeat('?', min($limit, 20))."')",
+            in_array($this->type, ['float', 'decimal'], true) && $highest < 1000 => 'fake()->randomFloat(2, '.min(0, $highest).", {$highest})",
+            default => $this->getUsualFake(),
+        };
+
+        // Unique columns (and custom primary keys) need unique fakes,
+        // otherwise factories collide as soon as a test creates a few rows.
+        if (($this->unique || $this->isPrimary()) && str_starts_with($fake, 'fake()->')) {
+            return 'fake()->unique()->'.substr($fake, strlen('fake()->'));
+        }
+
+        return $fake;
+    }
+
+    private function getUsualFake(): string
+    {
+        return match ($this->type) {
             'string' => $this->name === 'slug' ? 'fake()->slug()' : 'fake()->word()',
             'integer', 'int', 'bigint' => 'fake()->randomNumber()',
             'boolean', 'bool' => 'fake()->boolean()',
@@ -462,13 +525,5 @@ final readonly class FieldDefinition
             'datetime', 'timestamp' => "fake()->dateTime()->format('Y-m-d H:i:s')",
             default => 'fake()->word()'
         };
-
-        // Unique columns (and custom primary keys) need unique fakes,
-        // otherwise factories collide as soon as a test creates a few rows.
-        if (($this->unique || $this->isPrimary()) && str_starts_with($fake, 'fake()->')) {
-            return 'fake()->unique()->'.substr($fake, strlen('fake()->'));
-        }
-
-        return $fake;
     }
 }

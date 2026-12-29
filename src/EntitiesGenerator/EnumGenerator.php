@@ -56,11 +56,24 @@ class EnumGenerator extends AbstractGenerator
      */
     public static function source(string $class, array $values): string
     {
-        $cases = implode("\n", array_map(
-            fn (string $value) => '    case '.Str::studly(str_replace('-', '_', $value))." = '{$value}';",
-            $values
-        ));
+        $cases = [];
+        foreach ($values as $value) {
+            $name = self::caseName($value);
+            $name .= isset($cases[$name]) ? count($cases) + 1 : '';
+            $cases[$name] = "    case {$name} = ".var_export($value, true).';';
+        }
+        $cases = implode("\n", $cases);
 
         return "<?php\n\ndeclare(strict_types=1);\n\nnamespace App\Enums;\n\nenum {$class}: string\n{\n{$cases}\n}\n";
+    }
+
+    /**
+     * A case cannot start with a digit, nor be named class.
+     */
+    private static function caseName(string $value): string
+    {
+        $name = Str::studly((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $value));
+
+        return preg_match('/^\p{L}/u', $name) === 1 && strtolower($name) !== 'class' ? $name : "Value{$name}";
     }
 }

@@ -73,7 +73,7 @@ entities:
 - Mapping form, for rules or typed defaults: `price: { type: decimal, nullable: true, default: 0, rules: [min:0] }`. `rules` adds to the rules of the type (`nullable|numeric|min:0|max:999999.99` here) and sizes the column: `max:500` on a string gives a column of 500 characters. A `|` inside the pattern of a `regex` does not cut it. A date can declare its `date_format` (`d/m/Y`), and the API stores the right day.
 - `primary` replaces the auto-increment `id` with that column.
 - Relations: `belongsTo`, `hasOne`, `hasMany`, `belongsToMany`, `morphTo`, `morphOne`, `morphMany`. Declaring one side is enough: the inverse relation and the foreign key column are added. The requests take the foreign key and the responses give it back, except in a JSON:API resource (`?include=category`).
-- A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`.
+- A `belongsTo` is required. For an optional parent, also declare its foreign key as a nullable field: `category_id: bigint nullable` next to `category: belongsTo Category`. A relation of an entity with itself is always optional.
 - Mapping form of a relation, for custom names: `borrower: { type: belongsTo, model: Reader, foreignKey: reader_id }`, `pivotTable` on a `belongsToMany`, `name` on a morph relation.
 - Entity options: `soft_deletes`, `query_builder`, `pest`, `json_api`, `mcp`. Under `options`, they apply to every entity.
 - JSON Schema of this file, for validation: `vendor/nameless/laravel-api-generator/resources/schema/api-schema.json`.
@@ -132,7 +132,7 @@ They return the same JSON document as `--json`. Run `php artisan migrate` and `p
 
 - `action` is `create`, `update` (the file exists and would change) or `unchanged`.
 - `"kept": true` marks a file edited by hand since it was generated. It is not written.
-- Warnings worth acting on: `unknown_field_type` (a typo in a field type, generated as a string column), `foreign_key_field` (only `nullable` is read from a field named like a foreign key or a column of a `morphTo`, its other modifiers and rules were left out), `modified_file_kept`, `legacy_request` (a request left by 3.x, to merge into the new ones then delete) and `api_routes_not_loaded`.
+- Warnings worth acting on: `unknown_field_type` (a typo in a field type, generated as a string column), `foreign_key_field` (only `nullable` is read from a field named like a foreign key or a column of a `morphTo`, its other modifiers and rules were left out), `field_may_be_absent` (the rules let a request leave out a field whose column is `NOT NULL`: make it nullable or give it a default), `modified_file_kept`, `legacy_request` (a request left by 3.x, to merge into the new ones then delete) and `api_routes_not_loaded`.
 - `content` is only present with `--dry-run`.
 - On failure the exit code is 1 and each error has a stable `code`: `invalid_request`, `invalid_schema`, `invalid_diagram`, `invalid_json`, `file_not_found`, `write_failed`, `invalid_manifest`, `reserved_field_name`, `enum_name_collision` (two fields would write the same enum class, rename one), `generation_failed` or `unexpected_error`. A `hint` often gives the fix.
 

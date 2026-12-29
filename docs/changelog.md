@@ -10,6 +10,13 @@ Recent releases of the package and the VS Code extension. Full histories live on
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.5.0 - December 29, 2026
+
+- [`--from-database`](/guide/from-database) reads the sizes, the unique indexes and the enum columns, and takes a MySQL `tinyint(1)` for a boolean.
+- A `field_may_be_absent` warning names a field that requests may leave out while its column is `NOT NULL`.
+- A relation of an entity with itself is optional, a `morphTo` follows the `uuid` or string keys of its parents, and Mermaid diagrams keep their optional parents.
+- The generated tests and factories fit the declared lengths and bounds. See [After 4.4](/guide/upgrading#after-4-4).
+
 ### 4.4.0 - December 28, 2026
 
 - The responses give the foreign key of each `belongsTo`: a client reads back the `customer_id` it sent. Regenerate the resource of an existing entity to get it. See [Foreign keys in the responses](/guide/relationships#foreign-keys-in-the-responses).
@@ -168,6 +175,11 @@ Recent releases of the package and the VS Code extension. Full histories live on
 3.3.1 (strict-types fixes), 3.3.0 (auto-registered routes and seeders, required-by-default validation), 3.2.0 (interactive wizard, Sanctum auth, generated tests, Postman export, soft deletes), 3.0.0 (clean-architecture rewrite): details in the [full changelog](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## VS Code extension
+
+### 1.6.0 - December 29, 2026
+
+- Importing a database table into the form brings its unique columns and, on MySQL and MariaDB, its enum values. Needs package 4.5.
+- The bundled agent skill describes the `field_may_be_absent` warning, and says that a relation of an entity with itself is optional.
 
 ### 1.5.3 - December 28, 2026
 

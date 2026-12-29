@@ -81,7 +81,7 @@ entities:
       commentable: morphTo
 ```
 
-`morphTo` émet `$table->nullableMorphs('commentable')` dans la migration et `morphTo()` sur le modèle ; `morphOne` / `morphMany` pointent en retour avec le bon nom de morph. L'introspection de base détecte automatiquement les paires de colonnes `*_type` / `*_id` comme `morphTo`.
+`morphTo` émet `$table->nullableMorphs('commentable')` dans la migration, ou `nullableUuidMorphs` quand ses parents ont une clé `uuid`, et `morphTo()` sur le modèle ; `morphOne` / `morphMany` pointent en retour avec le bon nom de morph. L'introspection de base détecte automatiquement les paires de colonnes `*_type` / `*_id` comme `morphTo`.
 
 La relation écrit les deux colonnes, donc un champ nommé `commentable_id` ou `commentable_type` quitte l'entité, comme celui d'une [clé étrangère](/fr/guide/schema-files#parents-facultatifs).
 

@@ -80,7 +80,7 @@ class RelationshipSynthesizer
      */
     public static function resolveRelatedKeys(Collection $entities): Collection
     {
-        return self::pairInverseForeignKeys(self::followCustomPrimaryKeys($entities));
+        return self::pairInverseForeignKeys(self::followMorphParents(self::followCustomPrimaryKeys($entities)));
     }
 
     /**
@@ -120,7 +120,8 @@ class RelationshipSynthesizer
                     }
                 }
 
-                return $rel;
+                // Required, no first row could ever exist.
+                return $rel->requiresForeignKey() && $rel->relatedModel === $entity->name ? $rel->with(['nullable' => true]) : $rel;
             });
 
             return new EntityDefinition($entity->name, $fields->values(), $relationships, $entity->parent, $entity->options);
@@ -154,6 +155,48 @@ class RelationshipSynthesizer
                 $changed = true;
 
                 return $rel->with(['foreignKey' => $backReferences->first()?->getForeignKeyName()]);
+            });
+
+            return $changed ? self::withRelationships($entity, $relationships) : $entity;
+        });
+    }
+
+    /**
+     * The id column of a morphTo holds the keys of every parent that points at it,
+     * as strings when those keys are of several types.
+     *
+     * @param  Collection<int, EntityDefinition>  $entities
+     * @return Collection<int, EntityDefinition>
+     */
+    private static function followMorphParents(Collection $entities): Collection
+    {
+        return $entities->map(function (EntityDefinition $entity) use ($entities) {
+            $changed = false;
+            $relationships = $entity->relationships->map(function (RelationshipDefinition $rel) use ($entity, $entities, &$changed) {
+                if ($rel->type !== 'morphTo' || $rel->relatedKeyType !== null) {
+                    return $rel;
+                }
+
+                $types = $entities
+                    ->filter(fn (EntityDefinition $parent) => $parent->relationships->contains(
+                        fn (RelationshipDefinition $back) => in_array($back->type, ['morphOne', 'morphMany'], true)
+                            && $back->relatedModel === $entity->name
+                            && $back->getMorphName() === $rel->getMorphName()
+                    ))
+                    ->map(fn (EntityDefinition $parent) => match ($parent->getPrimaryField()?->getKeyColumnType()) {
+                        null, 'integer', 'int', 'bigint' => 'bigint',
+                        'uuid', 'UUID' => 'uuid',
+                        default => 'string',
+                    })
+                    ->unique();
+
+                if ($types->reject('bigint')->isEmpty()) {
+                    return $rel;
+                }
+
+                $changed = true;
+
+                return $rel->with(['relatedKeyType' => $types->count() === 1 ? $types->first() : 'string']);
             });
 
             return $changed ? self::withRelationships($entity, $relationships) : $entity;

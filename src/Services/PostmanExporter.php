@@ -131,11 +131,11 @@ class PostmanExporter
         }
 
         return match ($field->type) {
-            'string' => "sample_{$field->name}",
-            'text' => 'Sample text content',
-            'integer', 'int', 'bigint' => 1,
+            'string' => $field->shorten("sample_{$field->name}"),
+            'text' => $field->shorten('Sample text content'),
+            'integer', 'int', 'bigint' => (int) $field->getSampleNumber(),
             'boolean', 'bool' => true,
-            'float', 'decimal' => 10.50,
+            'float', 'decimal' => (float) $field->getSampleNumber(),
             'json' => ['key' => 'value'],
             'date', 'datetime', 'timestamp' => '2025-01-01T00:00:00.000Z',
             'time' => '10:30:00',

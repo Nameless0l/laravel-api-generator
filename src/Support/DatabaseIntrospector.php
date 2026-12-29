@@ -65,7 +65,7 @@ class DatabaseIntrospector
     }
 
     /**
-     * @return array{table: string, columns: array<int, array{name: string, type: string, nullable: bool}>, soft_deletes: bool}
+     * @return array{table: string, columns: array<int, array{name: string, type: string, nullable: bool, unique: bool, rules: array<int, string>, enum: array<int, string>}>, soft_deletes: bool}
      */
     public function describeTable(string $table): array
     {
@@ -251,7 +251,10 @@ class DatabaseIntrospector
             $fields[] = new FieldDefinition(
                 name: $name,
                 type: $column['type'],
-                nullable: $column['nullable']
+                nullable: $column['nullable'],
+                unique: $column['unique'],
+                validationRules: $column['rules'],
+                attributes: $column['enum'] === [] ? [] : ['enum' => $column['enum']]
             );
         }
 
@@ -341,18 +344,39 @@ class DatabaseIntrospector
     }
 
     /**
-     * @return array<int, array{name: string, type: string, nullable: bool}>
+     * @return array<int, array{name: string, type: string, nullable: bool, unique: bool, rules: array<int, string>, enum: array<int, string>}>
      */
     public function getColumns(string $table): array
     {
         /** @var array<int, array{name: string, type_name?: string, type: string, nullable: bool}> $columns */
         $columns = Schema::getColumns($table);
+        $unique = $this->getUniqueColumns($table);
 
         return array_map(fn (array $col) => [
             'name' => $col['name'],
-            'type' => TypeNormalizer::fromDatabaseType($col['type_name'] ?? $col['type']),
+            'type' => TypeNormalizer::fromDatabaseType(str_starts_with($col['type'], 'tinyint(1)') ? $col['type'] : $col['type_name'] ?? $col['type']),
             'nullable' => (bool) $col['nullable'],
+            'unique' => in_array($col['name'], $unique, true),
+            'rules' => TypeNormalizer::databaseSizeRules($col['type']),
+            'enum' => TypeNormalizer::databaseEnumValues($col['type']),
         ], $columns);
+    }
+
+    /**
+     * The columns with a unique index of their own.
+     *
+     * @return array<int, string>
+     */
+    private function getUniqueColumns(string $table): array
+    {
+        /** @var array<int, array{columns: array<int, string>, unique: bool, primary: bool}> $indexes */
+        $indexes = Schema::getIndexes($table);
+
+        return collect($indexes)
+            ->filter(fn (array $index) => $index['unique'] && ! $index['primary'] && count($index['columns']) === 1)
+            ->map(fn (array $index) => $index['columns'][0])
+            ->values()
+            ->all();
     }
 
     /**

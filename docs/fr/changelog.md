@@ -10,6 +10,13 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 
 ## Package - `nameless/laravel-api-generator`
 
+### 4.5.0 - 29 décembre 2026
+
+- [`--from-database`](/fr/guide/from-database) lit les tailles, les index uniques et les colonnes enum, et prend un `tinyint(1)` de MySQL pour un booléen.
+- Un avertissement `field_may_be_absent` nomme un champ que les requêtes peuvent omettre alors que sa colonne est `NOT NULL`.
+- Une relation d'une entité avec elle-même est facultative, un `morphTo` suit les clés `uuid` ou texte de ses parents, et les diagrammes Mermaid gardent leurs parents facultatifs.
+- Les tests et les factories générés respectent les longueurs et les bornes déclarées. Voir [Après la 4.4](/fr/guide/upgrading#apres-la-4-4).
+
 ### 4.4.0 - 28 décembre 2026
 
 - Les réponses donnent la clé étrangère de chaque `belongsTo` : un client relit le `customer_id` qu'il a envoyé. Régénérez la resource d'une entité existante pour l'obtenir. Voir [Clés étrangères dans les réponses](/fr/guide/relationships#cles-etrangeres-dans-les-reponses).
@@ -168,6 +175,11 @@ Les versions récentes du package et de l'extension VS Code. Les historiques com
 3.3.1 (correctifs strict types), 3.3.0 (routes et seeders auto-enregistrés, validation required par défaut), 3.2.0 (assistant interactif, auth Sanctum, tests générés, export Postman, soft deletes), 3.0.0 (réécriture clean architecture) : détails dans le [changelog complet](https://github.com/Nameless0l/laravel-api-generator/blob/main/CHANGELOG.md).
 
 ## Extension VS Code
+
+### 1.6.0 - 29 décembre 2026
+
+- L'import d'une table dans le formulaire récupère ses colonnes uniques et, sur MySQL et MariaDB, ses valeurs d'enum. Demande le package 4.5.
+- Le skill d'agent fourni décrit l'avertissement `field_may_be_absent` et indique qu'une relation d'une entité avec elle-même est facultative.
 
 ### 1.5.3 - 28 décembre 2026
 

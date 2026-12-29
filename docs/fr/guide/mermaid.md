@@ -48,7 +48,7 @@ erDiagram
 
 `erDiagram` et `classDiagram` sont tous deux supportés :
 
-- **Les cardinalités** (`||--o{`, `"1" --> "*"`) deviennent les bonnes relations Eloquent **des deux côtés** : l'inverse et sa colonne FK sont [synthétisés](/fr/guide/relationships#declarez-un-cote-obtenez-les-deux)
+- **Les cardinalités** (`||--o{`, `"1" --> "*"`) deviennent les bonnes relations Eloquent **des deux côtés**, avec un parent facultatif pour `|o--o{` et `"0..1" --> "*"` : l'inverse et sa colonne FK sont [synthétisés](/fr/guide/relationships#declarez-un-cote-obtenez-les-deux)
 - **Les compositions / agrégations** (`*--`, `o--`) deviennent des `hasMany`
 - **Les marqueurs `UK`** deviennent des champs uniques avec la règle de validation correspondante
 - **Les colonnes `deleted_at`** activent les soft deletes (trait + endpoints restore/force-delete)

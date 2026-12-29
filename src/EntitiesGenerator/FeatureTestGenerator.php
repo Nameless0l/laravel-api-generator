@@ -111,15 +111,14 @@ class FeatureTestGenerator extends AbstractGenerator
     private function sampleValue(FieldDefinition $field): string
     {
         if ($field->isEnum()) {
-            return "'".($field->getEnumValues()[0] ?? 'test')."'";
+            return var_export($field->getEnumValues()[0] ?? 'test', true);
         }
 
         return match ($field->type) {
-            'string' => "'test_{$field->name}'",
-            'text' => "'Test text content'",
-            'integer', 'int', 'bigint' => '1',
+            'string' => "'{$field->shorten("test_{$field->name}")}'",
+            'text' => "'{$field->shorten('Test text content')}'",
+            'integer', 'int', 'bigint', 'float', 'decimal' => $field->getSampleNumber(),
             'boolean', 'bool' => 'true',
-            'float', 'decimal' => '10.50',
             'json' => "['key' => 'value']",
             'date', 'datetime', 'timestamp' => "'2025-01-01 00:00:00'",
             'time' => "'10:30:00'",
